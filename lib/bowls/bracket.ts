@@ -144,8 +144,11 @@ export interface LinkUpdate { gameId: string; side: 'away' | 'home'; from: strin
  * A first guess at the playoff bracket from ESPN's rankings, for any links not
  * set yet. In the 12-team format the bye teams are seeds 1–4 and the
  * first-round hosts are seeds 5–8: seed 1 gets the winner of 8 v 9, seed 2
- * gets 7 v 10, and so on. The semifinals pair 1/4 and 2/3, but which bowl
- * hosts which comes from the official bracket — the admin checks these.
+ * gets 7 v 10, and so on. (On ESPN's playoff games a team's rank is its
+ * seed.) The semifinals pair 1/4 and 2/3; which bowl hosts which comes from
+ * the official bracket, but 1/4 has played the later semifinal both years of
+ * the 12-team format (2024–25 Cotton, 2025–26 Peach), so that's the guess —
+ * the admin checks these.
  */
 export function guessBracket(games: BowlGame[]): LinkUpdate[] {
   const sheet = games.filter(onSheet)
@@ -173,8 +176,8 @@ export function guessBracket(games: BowlGame[]): LinkUpdate[] {
   }
   const qOrder = quarters.map(x => x.q)
   if (semis.length === 2 && qOrder.length === 4) {
-    link(semis[0], 'away', qOrder[0]); link(semis[0], 'home', qOrder[3])
-    link(semis[1], 'away', qOrder[1]); link(semis[1], 'home', qOrder[2])
+    link(semis[1], 'away', qOrder[0]); link(semis[1], 'home', qOrder[3])
+    link(semis[0], 'away', qOrder[1]); link(semis[0], 'home', qOrder[2])
   }
   if (titles.length === 1 && semis.length === 2) {
     link(titles[0], 'away', semis[0]); link(titles[0], 'home', semis[1])

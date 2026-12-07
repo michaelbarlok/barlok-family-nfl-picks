@@ -4,7 +4,7 @@ import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { PHASES, offSheetLabel, pickSections, sectionOfPhase, type BowlGame, type BowlTeam, type PickSection, type SectionKey } from '@/lib/bowls/sheet'
 import { isDecided } from '@/lib/bowls/scoring'
-import { cleanPicks, indexGames, optionsFor, possibleTeams, progress, type PickMap, type Progress } from '@/lib/bowls/bracket'
+import { cleanPicks, indexGames, optionsFor, progress, type PickMap, type Progress } from '@/lib/bowls/bracket'
 import { countdown, kickoffText, lockText } from '@/lib/bowls/format'
 import { useToast } from '@/components/Toast'
 import BowlHeader from '@/components/bowls/BowlHeader'
@@ -810,29 +810,8 @@ function GameCard({ game, byId, picks, live, starred, editable, onPick, onStar }
           const team = options[i]
           if (!team) {
             const from = side === 'away' ? game.away_from : game.home_from
-            // Quarterfinals and semifinals: who could end up here, best seed first.
-            const could = from && (game.playoff_round === 'quarter' || game.playoff_round === 'semi') ? possibleTeams(game, side, byId, picks) : []
-            if (from && could.length > 1) {
-              const feeder = byId.get(from)
-              const bowl = feeder ? (feeder.name.includes(' · ') ? feeder.name.split(' · ').pop() : feeder.name.replace(/^CFP /, '')) : ''
-              return (
-                <div key={side} data-possible={side} className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] px-2.5 py-1.5 min-h-[3.5rem] flex flex-col justify-center min-w-0"
-                  aria-label={`${bowl} winner: ${could.map(t => t.name).join(' or ')}`}>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 truncate">{bowl} winner</p>
-                  <ul className="mt-0.5 space-y-px">
-                    {could.map(t => (
-                      <li key={t.id} className="flex items-center gap-1.5 min-w-0 text-[11px] leading-[15px] text-zinc-300">
-                        <TeamLogo team={t} size={14} />
-                        <span className="truncate">{t.rank ? <span className="text-zinc-500">#{t.rank} </span> : null}{t.name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {editable && <p className="text-[10px] text-zinc-600 mt-0.5 leading-tight">Pick that game first</p>}
-                </div>
-              )
-            }
             return (
-              <div key={side} className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] px-2.5 min-h-[3.5rem] flex flex-col justify-center">
+              <div key={side} className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] px-2.5 h-14 flex flex-col justify-center">
                 <p className="text-xs text-zinc-400 leading-tight">{from ? feederText(byId.get(from), byId, picks) : 'TBD'}</p>
                 {from && <p className="text-[10px] text-zinc-600 mt-0.5">Pick that game first</p>}
               </div>
@@ -844,7 +823,7 @@ function GameCard({ game, byId, picks, live, starred, editable, onPick, onStar }
           return (
             <button key={side} onClick={() => onPick(team)} disabled={!editable} aria-pressed={selected}
               aria-label={`Pick ${fullTeamName(team)}`}
-              className={`press relative flex items-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-2.5 min-h-[3.5rem] text-left border transition disabled:cursor-default ${selected
+              className={`press relative flex items-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-2.5 h-14 text-left border transition disabled:cursor-default ${selected
                 ? right ? 'bg-emerald-500/15 border-emerald-500/50' : wrong ? 'bg-red-500/10 border-red-500/40' : 'bg-yellow-500/15 border-yellow-500/60 ring-1 ring-yellow-500/30'
                 : `bg-white/[0.06] border-white/[0.14] ${editable ? 'hover:bg-white/[0.10] hover:border-white/[0.24]' : 'opacity-60'}`}`}>
               {/* The logo steps aside on the narrowest phones, so the school's name fits. */}

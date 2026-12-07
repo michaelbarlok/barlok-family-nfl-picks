@@ -34,6 +34,28 @@ export function optionsFor(game: BowlGame, byId: Map<string, BowlGame>, picks: P
   return [side(game.away, game.away_from), side(game.home, game.home_from)]
 }
 
+/**
+ * Every team that could still end up on one side of this player's game: the
+ * team itself, or — for the winner of a game they haven't picked — anyone who
+ * could win that game, all the way down their bracket. A picked feeder narrows
+ * it to their pick. Best seed first; empty when a slot is simply TBD on ESPN.
+ */
+export function possibleTeams(game: BowlGame, side: 'away' | 'home', byId: Map<string, BowlGame>, picks: PickMap, depth = 0): BowlTeam[] {
+  if (depth > MAX_DEPTH) return []
+  const fixed = side === 'away' ? game.away : game.home
+  const from = side === 'away' ? game.away_from : game.home_from
+  if (!from) return fixed ? [fixed] : []
+  const feeder = byId.get(from)
+  if (!feeder) return []
+  const all = [...possibleTeams(feeder, 'away', byId, picks, depth + 1), ...possibleTeams(feeder, 'home', byId, picks, depth + 1)]
+  const picked = all.find(t => t.id === picks[feeder.id])
+  if (picked) return [picked]
+  const seen = new Set<string>()
+  return all
+    .filter(t => !seen.has(t.id) && !!seen.add(t.id))
+    .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
+}
+
 /** How many games deep in the bracket: 0 for a game with no feeders. */
 export function depthOf(game: BowlGame, byId: Map<string, BowlGame>, depth = 0): number {
   if (depth > MAX_DEPTH) return depth

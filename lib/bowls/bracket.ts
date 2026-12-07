@@ -34,28 +34,6 @@ export function optionsFor(game: BowlGame, byId: Map<string, BowlGame>, picks: P
   return [side(game.away, game.away_from), side(game.home, game.home_from)]
 }
 
-/**
- * Every team that could still end up on one side of this player's game: the
- * team itself, or — for the winner of a game they haven't picked — anyone who
- * could win that game, all the way down their bracket. A picked feeder narrows
- * it to their pick. Best seed first; empty when a slot is simply TBD on ESPN.
- */
-export function possibleTeams(game: BowlGame, side: 'away' | 'home', byId: Map<string, BowlGame>, picks: PickMap, depth = 0): BowlTeam[] {
-  if (depth > MAX_DEPTH) return []
-  const fixed = side === 'away' ? game.away : game.home
-  const from = side === 'away' ? game.away_from : game.home_from
-  if (!from) return fixed ? [fixed] : []
-  const feeder = byId.get(from)
-  if (!feeder) return []
-  const all = [...possibleTeams(feeder, 'away', byId, picks, depth + 1), ...possibleTeams(feeder, 'home', byId, picks, depth + 1)]
-  const picked = all.find(t => t.id === picks[feeder.id])
-  if (picked) return [picked]
-  const seen = new Set<string>()
-  return all
-    .filter(t => !seen.has(t.id) && !!seen.add(t.id))
-    .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
-}
-
 /** How many games deep in the bracket: 0 for a game with no feeders. */
 export function depthOf(game: BowlGame, byId: Map<string, BowlGame>, depth = 0): number {
   if (depth > MAX_DEPTH) return depth
@@ -167,10 +145,10 @@ export interface LinkUpdate { gameId: string; side: 'away' | 'home'; from: strin
  * set yet. In the 12-team format the bye teams are seeds 1–4 and the
  * first-round hosts are seeds 5–8: seed 1 gets the winner of 8 v 9, seed 2
  * gets 7 v 10, and so on. (On ESPN's playoff games a team's rank is its
- * seed.) The semifinals pair 1/4 and 2/3; which bowl hosts which comes from
- * the official bracket, but 1/4 has played the later semifinal both years of
- * the 12-team format (2024–25 Cotton, 2025–26 Peach), so that's the guess —
- * the admin checks these.
+ * seed.) The semifinals pair 1/4 and 2/3, but which bowl hosts which comes
+ * only from the official bracket and changes year to year: 1/4 played the
+ * later semifinal in 2024–25 and 2025–26, the earlier one (Orange) in
+ * 2026–27. The guess follows the current season — the admin checks these.
  */
 export function guessBracket(games: BowlGame[]): LinkUpdate[] {
   const sheet = games.filter(onSheet)
@@ -198,8 +176,8 @@ export function guessBracket(games: BowlGame[]): LinkUpdate[] {
   }
   const qOrder = quarters.map(x => x.q)
   if (semis.length === 2 && qOrder.length === 4) {
-    link(semis[1], 'away', qOrder[0]); link(semis[1], 'home', qOrder[3])
-    link(semis[0], 'away', qOrder[1]); link(semis[0], 'home', qOrder[2])
+    link(semis[0], 'away', qOrder[0]); link(semis[0], 'home', qOrder[3])
+    link(semis[1], 'away', qOrder[1]); link(semis[1], 'home', qOrder[2])
   }
   if (titles.length === 1 && semis.length === 2) {
     link(titles[0], 'away', semis[0]); link(titles[0], 'home', semis[1])

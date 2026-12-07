@@ -20,6 +20,8 @@ interface SeasonStatus {
   status: Season['status']
   lockAt: string | null
   totalGames: number
+  best5Needed?: number
+  needsTotal?: boolean
   players: PlayerProgress[]
   /** Sample teams are on: My Picks has a preview anyone can try. */
   preview?: boolean
@@ -110,6 +112,16 @@ export default function BowlHome() {
   const mine = player ? progressOf.get(player.id) : undefined
   const sheetOut = !!sheet && sheet.status !== 'setup' && sheet.totalGames > 0
   const doneCount = (sheet?.players ?? []).filter(p => p.complete).length
+  // Picks open and yours aren't all in: the pulsing button at the top, saying what's left.
+  const lockPassed = !!sheet?.lockAt && Date.parse(sheet.lockAt) <= Date.now()
+  const nudge = status === 'open' && inSeason && !!sheet && !!mine && !mine.complete && !lockPassed
+  const owed = nudge ? [
+    sheet!.totalGames - mine!.picked > 0 && `${sheet!.totalGames - mine!.picked} ${sheet!.totalGames - mine!.picked === 1 ? 'pick' : 'picks'}`,
+    (sheet!.best5Needed ?? 0) - mine!.best5 > 0 && `${(sheet!.best5Needed ?? 0) - mine!.best5} Best 5 ${(sheet!.best5Needed ?? 0) - mine!.best5 === 1 ? 'star' : 'stars'}`,
+    sheet!.needsTotal && !mine!.hasTotal && 'the title-game total',
+  ].filter((x): x is string => !!x) : []
+  const owedText = owed.length > 1 ? `${owed.slice(0, -1).join(', ')} and ${owed[owed.length - 1]}` : owed[0] ?? ''
+  const dueIn = nudge && sheet!.lockAt ? countdown(sheet!.lockAt) : null
   // (Not the admin's made-up preview board: the home page stays as it is.)
   const leaders = inSeason && board?.hidden === false && !board.demo && board.standings ? board : null
 
@@ -117,6 +129,20 @@ export default function BowlHome() {
     <div className="min-h-screen bg-zinc-950 pb-12">
       <BowlHeader subtitle={label ? `${label} season` : undefined} />
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-4 animate-fade-in">
+        {nudge && (
+          <Link href="/bowls/picks" data-nudge
+            className="press flex items-center gap-3 w-full rounded-2xl px-4 py-3.5 bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950 shadow-lg shadow-yellow-900/30 motion-safe:animate-bowl-nudge hover:brightness-110 transition-[filter]">
+            <span className="text-2xl leading-none shrink-0" aria-hidden="true">📝</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[15px] font-extrabold leading-tight">{mine!.picked ? 'Finish your picks' : 'Make your picks'}</span>
+              <span className="block text-xs font-semibold text-zinc-900/75 leading-snug mt-0.5">
+                {owedText ? `${owedText} to go` : 'Almost there'}{dueIn ? ` · due in ${dueIn}` : ''}
+              </span>
+            </span>
+            <span className="text-xl font-bold shrink-0" aria-hidden="true">→</span>
+          </Link>
+        )}
+
         {setupMissing ? (
           <div className="glass-card rounded-2xl p-6 text-center">
             <p className="text-3xl mb-2">🛠️</p>
@@ -187,12 +213,12 @@ export default function BowlHome() {
                 </Link>
               </>
             )}
-            {status === 'open' && mine && sheet && (
+            {status === 'open' && mine && sheet && !nudge && (
               <p className="text-white text-sm font-semibold mt-2">
                 {mine.complete ? '✓ Your picks are all in.' : `You've made ${mine.picked} of ${sheet.totalGames} picks.`}
               </p>
             )}
-            {status === 'open' && (
+            {status === 'open' && !nudge && (
               <Link href="/bowls/picks"
                 className="relative press inline-block mt-4 w-full sm:w-auto text-center px-6 py-3 rounded-xl bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950 font-bold text-sm hover:brightness-110 transition">
                 {mine?.complete ? 'Review your picks' : mine?.picked ? 'Finish your picks' : 'Make your picks'}

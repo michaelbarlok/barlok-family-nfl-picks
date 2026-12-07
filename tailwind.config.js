@@ -37,6 +37,8 @@ module.exports = {
         'pulse-glow': 'pulseGlow 2s ease-in-out infinite',
         'pick-pop': 'pickPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)',
         'check-in': 'checkIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+        // Bowl Home's "finish your picks" button: a gold ring that swells and fades.
+        'bowl-nudge': 'bowlNudge 1.8s ease-out infinite',
       },
       keyframes: {
         shimmer: {
@@ -71,6 +73,11 @@ module.exports = {
         checkIn: {
           '0%': { opacity: '0', transform: 'scale(0) rotate(-45deg)' },
           '100%': { opacity: '1', transform: 'scale(1) rotate(0deg)' },
+        },
+        bowlNudge: {
+          '0%': { boxShadow: '0 0 0 0 rgba(234, 179, 8, 0.6)' },
+          '70%': { boxShadow: '0 0 0 12px rgba(234, 179, 8, 0)' },
+          '100%': { boxShadow: '0 0 0 0 rgba(234, 179, 8, 0)' },
         },
       },
     },

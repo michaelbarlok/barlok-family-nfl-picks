@@ -22,6 +22,8 @@ export interface PullSummary {
   removed: string[]
   notFound: string[]
   pulledAt: string
+  /** Before picks open: playoff bracket slots linked from the rankings by this pull. */
+  linked?: number
 }
 
 const started = (status: string | null | undefined) => status === 'in_progress' || status === 'final'

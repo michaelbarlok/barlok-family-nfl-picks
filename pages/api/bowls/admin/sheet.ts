@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { isValidOrigin } from '@/lib/validation'
 import { getAdminClient } from '@/lib/supabaseAdmin'
 import { bowlCaller } from '@/lib/bowls/server'
-import { gameRowFitter, isMissingSheetTables, loadSeason, SHEET_MIGRATION_HINT } from '@/lib/bowls/season'
+import { gameRowFitter, isMissingSheetTables, loadGames, loadSeason, SHEET_MIGRATION_HINT } from '@/lib/bowls/season'
 import { pullFromEspn, newGameRow } from '@/lib/bowls/sync'
 import { clearSampleTeams, fillSampleTeams } from '@/lib/bowls/sample'
 import { espnFetch, fetchDate } from '@/lib/bowls/espn'
@@ -15,7 +15,8 @@ import { PICKABLE_PHASES, isSampleTeam, onSheet, sortGames, type BowlGame, type 
  *   GET → every game ESPN has for the bowl season (on the sheet or not), the
  *         bracket, what's still missing, and when picks lock
  *   POST { action, ... }:
- *     pull                         → pull games, times and results from ESPN
+ *     pull                         → pull games, times and results from ESPN (and,
+ *                                    before picks open, link any unlinked playoff games)
  *     search { date }              → ESPN's games on a date (YYYY-MM-DD), to add one
  *     add { espnId, date, phase }  → put a game from that date on the sheet
  *     update { gameId, phase?, name?, removed? }
@@ -51,7 +52,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       switch (body.action) {
         case 'pull': {
-          note = await pullFromEspn(supabase, state.season, espnFetch)
+          const summary = await pullFromEspn(supabase, state.season, espnFetch)
+          // Before picks open, link up any playoff games that aren't yet, from
+          // the rankings — so a pick carries into the next round on My Picks
+          // without a separate tap. Links already set are never changed.
+          let linked = 0
+          if (state.status === 'setup') {
+            for (const u of guessBracket(await loadGames(supabase, state.season))) {
+              const { error } = await supabase.from('bowl_games').update({ [`${u.side}_from`]: u.from }).eq('id', u.gameId)
+              if (error) throw new Error(error.message)
+              linked++
+            }
+          }
+          note = { ...summary, linked }
           break
         }
 

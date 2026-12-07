@@ -1,11 +1,13 @@
-import { fetchRoster, fetchTeams, type Fetcher, type RosterEntry } from '@/lib/fantasy/espn'
+import { fetchRoster, fetchTeams, type RosterEntry } from '@/lib/fantasy/espn'
+import type { Fetcher } from '@/lib/fantasy/http'
 import { fetchSleeper, matchSleeper } from '@/lib/fantasy/sleeper'
 
 /*
  * The player pool: every QB, RB, WR and TE on the playoff teams' ESPN
- * rosters (injured ones too, tagged), ranked by Sleeper. Building it again
- * refreshes rosters, ranks and injuries; a player who's left those rosters
- * comes off the pool unless someone already drafted him.
+ * rosters (injured ones too, tagged), ranked by Sleeper (a player Sleeper
+ * can't place is still in, just unranked). Building it again refreshes
+ * rosters, ranks and injuries; a player who's left those rosters comes off
+ * the pool unless someone already drafted him.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

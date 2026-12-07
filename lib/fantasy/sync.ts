@@ -1,12 +1,14 @@
-import { fetchPlayoffGames, fetchSummary, normName, parseBoxScore, type Fetcher, type PlayoffGame } from '@/lib/fantasy/espn'
+import { fetchPlayoffGames, fetchSummary, normName, parseBoxScore, type PlayoffGame } from '@/lib/fantasy/espn'
+import type { Fetcher } from '@/lib/fantasy/http'
 import { EMPTY_LINE, pointsFor, type StatLine } from '@/lib/fantasy/rules'
 
 /*
- * Keeping the points current, from ESPN: the playoff games (scores, who
- * won), and every pool player's line in each game from its box score and
- * scoring plays.
+ * Keeping the points current, from ESPN's gamecast — the same live feed the
+ * NFL app's gamecast reads: the playoff games (scores, who won), and every
+ * pool player's line in each game from its box score and scoring plays.
  *
- * Games under way are read every sync. A finished game is read again for
+ * Games under way are read every sync: every 10 seconds while anyone has
+ * the league open (liveSync), every 10 minutes otherwise (the cron). A finished game is read again for
  * three days after it ends — that's when the NFL's stat corrections land —
  * and once a day after that (`sweep`). When a finished game's line changes,
  * the change is logged as a stat correction, so the league can see why a
@@ -28,7 +30,12 @@ export interface SyncResult { games: number; read: string[]; lines: number; corr
 interface GameRow extends PlayoffGame { final_at: string | null }
 interface StatRow extends StatLine { espn_id: string; team: string | null; points: number }
 
-export async function syncStats(supabase: Db, season: number, fetcher: Fetcher, opts: { sweep?: boolean; now?: number } = {}): Promise<SyncResult> {
+/**
+ * `live`: only the games being played (and any that just ended) — what a
+ * viewer needs every few seconds. The stat-correction re-reads of finished
+ * games are left to the 10-minute job.
+ */
+export async function syncStats(supabase: Db, season: number, fetcher: Fetcher, opts: { sweep?: boolean; live?: boolean; now?: number } = {}): Promise<SyncResult> {
   const now = opts.now ?? Date.now()
   const nowIso = new Date(now).toISOString()
   const espnGames = await fetchPlayoffGames(season, fetcher)
@@ -53,6 +60,7 @@ export async function syncStats(supabase: Db, season: number, fetcher: Fetcher, 
     if (opts.sweep) return true
     const was = stored.get(g.event_id)
     if (!was || was.status !== 'final') return true // just finished
+    if (opts.live) return false
     return now - Date.parse(g.final_at!) < CORRECTION_WINDOW_MS
   })
   if (!toRead.length) {
@@ -111,9 +119,12 @@ export async function syncStats(supabase: Db, season: number, fetcher: Fetcher, 
   return { games: games.length, read: toRead.map(g => g.event_id), lines, corrections }
 }
 
+/** How often the games under way are read while someone's watching. */
+export const LIVE_EVERY_MS = 10_000
+
 /**
  * Live points while someone's watching: read the games under way, at most
- * once every 45 seconds however many people have the page open. Returns
+ * once every 10 seconds however many people have the page open. Returns
  * false when there was nothing to do (or someone else just did it).
  */
 export async function liveSync(supabase: Db, season: number, fetcher: Fetcher, now = Date.now()): Promise<boolean> {
@@ -121,15 +132,15 @@ export async function liveSync(supabase: Db, season: number, fetcher: Fetcher, n
   const on = ((games ?? []) as { status: string; kickoff: string | null }[]).some(g =>
     g.status === 'in_progress' || (g.status === 'scheduled' && g.kickoff && Date.parse(g.kickoff) <= now && Date.parse(g.kickoff) > now - 6 * 3600_000))
   if (!on) return false
-  // Claim the read: only if nobody synced in the last 45 seconds, and only
+  // Claim the read: only if nobody synced in the last 10 seconds, and only
   // one of several viewers arriving together (the update matches the time
   // just read, so a second claimant's update matches nothing).
   const { data: s } = await supabase.from('fantasy_seasons').select('stats_synced_at').eq('season', season).maybeSingle()
   const last: string | null = s?.stats_synced_at ?? null
-  if (last && now - Date.parse(last) < 45_000) return false
+  if (last && now - Date.parse(last) < LIVE_EVERY_MS) return false
   const claim = supabase.from('fantasy_seasons').update({ stats_synced_at: new Date(now).toISOString() }).eq('season', season)
   const { data: claimed } = await (last ? claim.eq('stats_synced_at', last) : claim.is('stats_synced_at', null)).select('season')
   if (!claimed || !claimed.length) return false
-  await syncStats(supabase, season, fetcher, { now })
+  await syncStats(supabase, season, fetcher, { now, live: true })
   return true
 }

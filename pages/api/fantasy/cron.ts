@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getAdminClient } from '@/lib/supabaseAdmin'
 import { currentFantasySeason, isMissingFantasyTables } from '@/lib/fantasy/server'
 import { syncStats } from '@/lib/fantasy/sync'
-import { espnFetch } from '@/lib/fantasy/espn'
+import { webFetch } from '@/lib/fantasy/http'
 
 /**
  * Cron — every 10 minutes. Keeps Playoff Fantasy's points official once the
@@ -26,7 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const now = new Date()
     const sweep = now.getUTCHours() === 15 && now.getUTCMinutes() < 10
-    const result = await syncStats(supabase, season.season, espnFetch, { sweep })
+    const result = await syncStats(supabase, season.season, webFetch, { sweep })
 
     // A week after the Super Bowl, the points are final.
     const { data: sb } = await supabase.from('fantasy_games').select('final_at').eq('season', season.season).eq('round', 'superbowl').maybeSingle()

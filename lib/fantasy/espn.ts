@@ -1,19 +1,17 @@
 import { EMPTY_LINE, ROUND_ORDER, ROUND_WEEK, type Pos, type Round, type StatLine } from '@/lib/fantasy/rules'
 
+import type { Fetcher } from '@/lib/fantasy/http'
+
 /*
  * Playoff Fantasy's ESPN reads — the same public ESPN feed the NFL gamecast
- * uses: the postseason scoreboard (games, scores, who won), each game's box
- * score and scoring plays (every stat a player scores on), and the playoff
- * teams' rosters (the player pool).
+ * uses: the postseason scoreboard (games, scores, who won), each game's
+ * gamecast (its box score and scoring plays: every stat a player scores
+ * on), the playoff teams' rosters (the player pool) and ESPN's seeds.
  */
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl'
 
-export type Fetcher = (url: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
-
-/** ESPN with a timeout, so a slow ESPN can't hang a request. */
-export const espnFetch: Fetcher = (url: string) =>
-  fetch(url, { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } })
+export type { Fetcher }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function getJson(fetcher: Fetcher, url: string): Promise<any> {
@@ -95,7 +93,7 @@ const num = (v: unknown) => { const n = parseInt(String(v ?? '').replace(/,/g, '
 
 /** "Caleb Williams" → "caleb williams"; "Marvin Harrison Jr." → "marvin harrison". */
 export function normName(name: string): string {
-  return name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[.'’`-]/g, '').replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/\s+/g, ' ').trim()
 }
 

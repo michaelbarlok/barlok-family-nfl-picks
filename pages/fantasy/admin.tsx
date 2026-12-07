@@ -267,7 +267,7 @@ function Stats({ view, busy, act }: { view: AdminView; busy: string; act: Act })
   return (
     <section className={card} aria-label="Stats">
       <h2 className="text-sm font-bold text-white">Stats</h2>
-      <p className="text-xs text-zinc-400 mt-1">Last read from ESPN: {when(view.statsSyncedAt)}. Once the draft is done this runs on its own every 10 minutes, live whenever someone&apos;s watching a game, and re-checks finished games for stat corrections.</p>
+      <p className="text-xs text-zinc-400 mt-1">Last read from ESPN: {when(view.statsSyncedAt)}. Once the draft is done this runs on its own: every 10 seconds while someone&apos;s watching a game, every 10 minutes otherwise, and finished games are re-checked for stat corrections.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={!!busy} onClick={() => act('sync', {}, v => { const r = v.result as { games: number; read: string[]; corrections: number } | null; return r ? `${r.games} playoff games · ${r.read.length} box scores read${r.corrections ? ` · ${r.corrections} corrections` : ''}` : null })} className={quiet}>{busy === 'sync' ? 'Reading…' : 'Read stats now'}</button>
         <button type="button" disabled={!!busy} onClick={() => act('sync', { sweep: true }, v => { const r = v.result as { read: string[]; corrections: number } | null; return r ? `Re-checked ${r.read.length} games${r.corrections ? ` · ${r.corrections} corrections` : ' · no changes'}` : null })} className={quiet}>Re-check every game</button>

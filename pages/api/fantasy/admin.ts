@@ -6,7 +6,8 @@ import { FANTASY_MIGRATION_HINT, currentFantasySeason, fantasyGate, isMissingFan
 import { cantStart, loadPicks, onClock, tellOnClock } from '@/lib/fantasy/draft'
 import { buildPool } from '@/lib/fantasy/pool'
 import { syncStats } from '@/lib/fantasy/sync'
-import { espnFetch, fetchPlayoffSeeds, fetchTeams } from '@/lib/fantasy/espn'
+import { fetchPlayoffSeeds, fetchTeams } from '@/lib/fantasy/espn'
+import { webFetch } from '@/lib/fantasy/http'
 
 /**
  * Playoff Fantasy admin (the site admin only).
@@ -84,7 +85,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           if (!setup) return fail('The playoff teams are set once the draft starts.')
           const teams: string[] = Array.from(new Set((Array.isArray(body.teams) ? body.teams : []).map((t: unknown) => String(t).toUpperCase())))
           if (teams.length > 16) return fail('Sixteen teams at most.')
-          const known = await fetchTeams(espnFetch)
+          const known = await fetchTeams(webFetch)
           if (teams.some(t => !known.has(t))) return fail('Choose teams from the list.')
           const { error } = await supabase.from('fantasy_seasons').update({ playoff_teams: teams }).eq('season', season.season)
           if (error) throw new Error(error.message)
@@ -92,7 +93,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
         case 'pool': {
           if (season.status !== 'setup' && season.status !== 'drafting') return fail('The pool is set — the draft is done.')
-          result = await buildPool(supabase, season.season, season.playoff_teams, espnFetch, espnFetch)
+          result = await buildPool(supabase, season.season, season.playoff_teams, webFetch, webFetch)
           break
         }
         case 'start': {
@@ -116,7 +117,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           break
         }
         case 'sync': {
-          result = await syncStats(supabase, season.season, espnFetch, { sweep: !!body.sweep })
+          result = await syncStats(supabase, season.season, webFetch, { sweep: !!body.sweep })
           break
         }
         default:
@@ -146,7 +147,7 @@ async function adminView(supabase: any, season: FantasySeason) {
   let teams: { abbr: string; name: string; logo: string | null }[] = []
   let seeds: { conference: string; seed: number; team: string }[] = []
   try {
-    const [dir, s] = await Promise.all([fetchTeams(espnFetch), fetchPlayoffSeeds(season.season, espnFetch)])
+    const [dir, s] = await Promise.all([fetchTeams(webFetch), fetchPlayoffSeeds(season.season, webFetch)])
     teams = Array.from(dir.entries()).map(([abbr, t]) => ({ abbr, name: t.name, logo: t.logo })).sort((a, b) => a.name.localeCompare(b.name))
     seeds = s
   } catch { /* ESPN down: the saved teams still show */ }

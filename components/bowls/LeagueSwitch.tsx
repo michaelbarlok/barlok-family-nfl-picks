@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { ADMIN_EMAIL } from '@/lib/constants'
 
 /**
  * NFL ⇄ Bowls (⇄ Fantasy), for people in more than one of the site's apps.
@@ -75,7 +76,9 @@ export function NflBowlsToggle({ userId, className = '' }: { userId: string; cla
  * Is this account in the private Playoff Fantasy league? The database lets a
  * signed-in person see only their own membership, so this can't reveal
  * anyone else's — and for everyone outside the league it's simply false.
- * Remembered on the device like the bowls check, so the switch doesn't jump.
+ * The site admin runs the league, so it's true for him from the start (his
+ * first visit makes him a member). Remembered on the device like the bowls
+ * check, so the switch doesn't jump.
  */
 export function useFantasyMember(userId: string | null | undefined): boolean {
   const key = userId ? `fantasy-member:${userId}` : ''
@@ -85,13 +88,18 @@ export function useFantasyMember(userId: string | null | undefined): boolean {
   useEffect(() => {
     if (!userId) { setMember(false); return }
     let cancelled = false
-    supabase.from('fantasy_members').select('player_id').eq('player_id', userId).limit(1)
-      .then(({ data, error }) => {
-        if (cancelled || error) return
-        const yes = !!data?.length
-        setMember(yes)
-        try { window.localStorage.setItem(key, yes ? '1' : '0') } catch {}
-      })
+    ;(async () => {
+      const [{ data: session }, { data, error }] = await Promise.all([
+        supabase.auth.getSession(),
+        supabase.from('fantasy_members').select('player_id').eq('player_id', userId).limit(1),
+      ])
+      if (cancelled) return
+      const admin = session.session?.user?.email?.trim().toLowerCase() === ADMIN_EMAIL
+      if (error && !admin) return
+      const yes = admin || !!data?.length
+      setMember(yes)
+      try { window.localStorage.setItem(key, yes ? '1' : '0') } catch {}
+    })()
     return () => { cancelled = true }
   }, [userId, key])
   return member

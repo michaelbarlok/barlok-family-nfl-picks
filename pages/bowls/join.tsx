@@ -1,8 +1,9 @@
+import Head from 'next/head'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
-import { BOWL_NAME } from '@/lib/bowls/constants'
+import { BOWL_NAME, BOWL_SHARE } from '@/lib/bowls/constants'
 
 /**
  * Where a shared join link lands (/bowls/join?c=…): no sign-in needed.
@@ -72,6 +73,15 @@ export default function BowlJoin() {
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4 py-10 relative overflow-hidden">
+      {/* How the shared link reads in a text: an invitation. */}
+      <Head>
+        <title>{`Join the ${BOWL_NAME}`}</title>
+        <meta key="og:title" property="og:title" content={`Join the ${BOWL_NAME}`} />
+        <meta key="twitter:title" name="twitter:title" content={`Join the ${BOWL_NAME}`} />
+        <meta key="description" name="description" content={`You're invited! ${BOWL_SHARE.description}`} />
+        <meta key="og:description" property="og:description" content={`You're invited! ${BOWL_SHARE.description}`} />
+        <meta key="twitter:description" name="twitter:description" content={`You're invited! ${BOWL_SHARE.description}`} />
+      </Head>
       <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-yellow-600/10 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-[-20%] right-[-10%] w-[400px] h-[400px] bg-zinc-500/10 rounded-full blur-[120px] pointer-events-none" />
 

@@ -3,7 +3,7 @@ import type { AppProps } from 'next/app'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ToastProvider } from '@/components/Toast'
 import { BowlAuthProvider } from '@/lib/bowls/auth'
-import { BOWL_NAME } from '@/lib/bowls/constants'
+import { BOWL_NAME, BOWL_SHARE } from '@/lib/bowls/constants'
 import ReinstallPrompt from '@/components/ReinstallPrompt'
 
 /**
@@ -34,6 +34,23 @@ export default function BowlApp({ Component, pageProps, routeKey, navState }: {
             <meta name="apple-mobile-web-app-title" content="Football Picks" />
             <link rel="apple-touch-icon" href="/icons/app-180.png" />
             <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+            {/* A shared bowl link's preview (texts, chats, social): the bowl
+                picture and name, never the NFL's. Keyed so a page can swap the
+                title and line — the join link does. */}
+            <meta key="description" name="description" content={BOWL_SHARE.description} />
+            <meta property="og:type" content="website" />
+            <meta property="og:site_name" content={BOWL_NAME} />
+            <meta key="og:title" property="og:title" content={BOWL_NAME} />
+            <meta key="og:description" property="og:description" content={BOWL_SHARE.description} />
+            <meta property="og:image" content={BOWL_SHARE.image} />
+            <meta property="og:image:type" content="image/jpeg" />
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+            <meta property="og:image:alt" content={BOWL_SHARE.imageAlt} />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta key="twitter:title" name="twitter:title" content={BOWL_NAME} />
+            <meta key="twitter:description" name="twitter:description" content={BOWL_SHARE.description} />
+            <meta name="twitter:image" content={BOWL_SHARE.image} />
             {/* The bowl app's black, behind everything (overscroll, notch) — on bowl pages only. */}
             <style>{'html, body { background-color: #09090b; }'}</style>
           </Head>

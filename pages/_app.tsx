@@ -11,6 +11,7 @@ import InstallPrompt from '@/components/InstallPrompt'
 import SetupPrompt from '@/components/SetupPrompt'
 import ReinstallPrompt from '@/components/ReinstallPrompt'
 import BowlApp from '@/components/bowls/BowlApp'
+import FantasyApp from '@/components/fantasy/FantasyApp'
 import '@/styles/globals.css'
 
 export default function App({ Component, pageProps }: AppProps) {
@@ -63,6 +64,10 @@ export default function App({ Component, pageProps }: AppProps) {
     // Keyed by page, not by full URL: a tab that only changes ?phase= / ?view=
     // must not tear the page down and load it all again.
     return <BowlApp Component={Component} pageProps={pageProps} routeKey={router.pathname} navState={navState} />
+  }
+  // Playoff Fantasy: the private league under /fantasy, on the bowl app's sign-in.
+  if (router.pathname === '/fantasy' || router.pathname.startsWith('/fantasy/')) {
+    return <FantasyApp Component={Component} pageProps={pageProps} routeKey={router.pathname} navState={navState} />
   }
 
   return (

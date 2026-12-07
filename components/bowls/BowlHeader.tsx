@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { BOWL_SHORT_NAME } from '@/lib/bowls/constants'
-import { LeagueSwitch } from '@/components/bowls/LeagueSwitch'
+import { LeagueSwitch, useFantasyMember } from '@/components/bowls/LeagueSwitch'
 import { refreshBowlDevice } from '@/lib/bowls/pushClient'
 
 // Once per visit: keep this device's bowl notifications pointed at its current registration.
@@ -44,6 +44,8 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
   const { player, account, nflProfile, isAdmin, signOut, token } = useBowlAuth()
   const [unread, setUnread] = useState(0)
   const onTalk = router.pathname === '/bowls/talk'
+  // In the private fantasy league too: its side of the switch (and nothing for anyone else).
+  const fantasy = useFantasyMember(player?.id)
 
   // Bowl Talk's unread count, for the tab. Checked now and then, and whenever
   // the app comes back to the front.
@@ -142,7 +144,7 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
             </div>
           </Link>
 
-          {player && nflProfile && <LeagueSwitch current="bowls" className="ml-auto" />}
+          {player && (nflProfile || fantasy) && <LeagueSwitch current="bowls" nfl={!!nflProfile} fantasy={fantasy} className="ml-auto" />}
 
           {account && (
             <div className="relative shrink-0" ref={menuRef}>

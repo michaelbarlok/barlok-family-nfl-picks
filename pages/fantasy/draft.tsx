@@ -3,6 +3,7 @@ import { useBowlAuth } from '@/lib/bowls/auth'
 import { useToast } from '@/components/Toast'
 import FantasyHeader, { Loading } from '@/components/fantasy/FantasyHeader'
 import { useLeague } from '@/components/fantasy/useLeague'
+import { previewQuery, setPreview, usePreview } from '@/components/fantasy/preview'
 import { Headshot, InjuryTag, MemberAvatar, NflLogo, NotFound, POS_TONE, PosChip, firstName } from '@/components/fantasy/ui'
 import { POSITIONS, ROUNDS, SLOTS, assignSlots, ptsText, whyNot, type Pos } from '@/lib/fantasy/rules'
 import type { FPick, League, PoolPlayer } from '@/components/fantasy/types'
@@ -21,18 +22,21 @@ export default function FantasyDraft() {
   const { league, state, error, reload } = useLeague()
   const { token } = useBowlAuth()
   const [pool, setPool] = useState<PoolPlayer[] | null>(null)
+  // The preview's pool is its own (who's drafted comes from the league either way).
+  const preview = usePreview()
+  const query = preview.stage ? previewQuery({ stage: preview.stage, mine: [] }) : ''
 
   useEffect(() => {
     if (state !== 'ok') return
     let off = false
     ;(async () => {
       try {
-        const res = await fetch('/api/fantasy/players', { headers: { Authorization: `Bearer ${await token()}` } })
+        const res = await fetch(`/api/fantasy/players${query}`, { headers: { Authorization: `Bearer ${await token()}` } })
         if (res.ok && !off) setPool((await res.json()).players)
       } catch { /* the board still shows */ }
     })()
     return () => { off = true }
-  }, [state, token])
+  }, [state, token, query])
 
   if (state === 'notfound') return <NotFound />
   if (!league) return state === 'error' ? <div className="min-h-screen bg-zinc-950 p-6 text-sm text-red-400">{error}</div> : <Loading />
@@ -240,6 +244,14 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
 
   const draft = async (p: PoolPlayer) => {
     if (!clock) return
+    // The preview's mock draft: the pick goes on this phone's list, and the
+    // others pick on until it's your turn again. Nothing is saved.
+    if (league.preview) {
+      setPreview({ stage: 'draft', mine: [...league.preview.mine, p.espn_id] })
+      toast.show(`You drafted ${p.name} (preview, not saved)`, 'success')
+      setConfirm(null)
+      return
+    }
     setBusy(true)
     try {
       const res = await fetch('/api/fantasy/draft', {
@@ -354,7 +366,7 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
               </div>
             </div>
             <p className="text-sm text-zinc-300 mt-4">
-              Pick {pickLabel(clock.pick_no, n)}{forWhom && forWhom.player_id !== league.me ? <> for <strong className="text-white">{firstName(forWhom.name)}</strong></> : ''}. Picks are final unless Michael undoes one.
+              Pick {pickLabel(clock.pick_no, n)}{forWhom && forWhom.player_id !== league.me ? <> for <strong className="text-white">{firstName(forWhom.name)}</strong></> : ''}. {league.preview ? 'Preview only: nothing is saved.' : 'Picks are final unless Michael undoes one.'}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setConfirm(null)} disabled={busy} className="h-11 rounded-xl bg-white/[0.06] text-sm font-semibold text-zinc-200">Cancel</button>

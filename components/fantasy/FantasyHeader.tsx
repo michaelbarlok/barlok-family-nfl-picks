@@ -5,6 +5,7 @@ import { useBowlAuth } from '@/lib/bowls/auth'
 import { LeagueSwitch } from '@/components/bowls/LeagueSwitch'
 import { FANTASY_NAME, fantasySeasonLabel } from '@/lib/fantasy/constants'
 import { MemberAvatar } from '@/components/fantasy/ui'
+import PreviewBar from '@/components/fantasy/PreviewBar'
 import type { League } from '@/components/fantasy/types'
 
 /**
@@ -54,6 +55,7 @@ export default function FantasyHeader({ league, title }: { league: League; title
           </nav>
         </div>
       </header>
+      <PreviewBar league={league} />
     </>
   )
 }

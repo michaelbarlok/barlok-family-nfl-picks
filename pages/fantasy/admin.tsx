@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { useToast } from '@/components/Toast'
 import FantasyHeader, { Loading } from '@/components/fantasy/FantasyHeader'
 import { useLeague } from '@/components/fantasy/useLeague'
+import { setPreview, usePreview } from '@/components/fantasy/preview'
 import { MemberAvatar, NflLogo, NotFound } from '@/components/fantasy/ui'
 import { totalPicks } from '@/lib/fantasy/rules'
 
 /**
  * Running the league (the site admin only): who's in, the draft order, the
- * playoff teams, the player pool, the draft itself and the stats.
+ * playoff teams, the player pool, the draft itself and the stats — and the
+ * preview with sample players. This page always shows the real league.
  */
 
 interface Person { id: string; name: string; email: string | null; avatar_url: string | null }
@@ -30,7 +33,7 @@ interface AdminView {
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never'
 
 export default function FantasyAdmin() {
-  const { league, state, reload } = useLeague()
+  const { league, state, reload } = useLeague({ real: true })
   const { token } = useBowlAuth()
   const toast = useToast()
   const [view, setView] = useState<AdminView | null>(null)
@@ -73,6 +76,7 @@ export default function FantasyAdmin() {
         {!view ? <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="skeleton h-32 rounded-2xl" />)}</div> : (
           <>
             <Status view={view} />
+            <SamplePlayers season={view.season} />
             <Members view={view} me={league.me} busy={busy} act={act} />
             <Order view={view} busy={busy} act={act} />
             <Teams view={view} busy={busy} act={act} />
@@ -115,6 +119,42 @@ function Status({ view }: { view: AdminView }) {
       <ol className="mt-2 flex flex-wrap gap-1.5">
         {steps.map(s => <li key={s.label} className={`text-[11px] font-semibold px-2 py-1 rounded-full border ${s.done ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-white/[0.08] text-zinc-400'}`}>{s.done ? '✓ ' : ''}{s.label}</li>)}
       </ol>
+    </section>
+  )
+}
+
+function SamplePlayers({ season }: { season: number }) {
+  const router = useRouter()
+  const preview = usePreview()
+  const last = `${season - 1}–${String(season).slice(-2)}`
+  if (preview.stage) {
+    return (
+      <section aria-label="Preview with sample players" className="rounded-2xl p-4 space-y-3 border bg-sky-500/[0.06] border-sky-500/20">
+        <div>
+          <p className="text-sm font-semibold text-white">Sample players are on</p>
+          <p className="text-xs text-zinc-400 mt-1">
+            Every team is filled with players from the {last} playoffs, with their real stats and points, so you can see Home, Draft and Teams.
+            Only you see it; everyone else still sees the real league, and nothing is saved. This page always shows the real league.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => router.push('/fantasy')} className={primary}>See the preview</button>
+          <button type="button" onClick={() => setPreview({ stage: null, mine: [] })} className={quiet}>Remove sample players</button>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section aria-label="Preview with sample players" className={`${card} space-y-3`}>
+      <div>
+        <h2 className="text-sm font-bold text-white">Preview with sample players</h2>
+        <p className="text-xs text-zinc-400 mt-1">
+          Fill every team with players from the {last} playoffs, with their real stats and points, to see how Home, Draft and Teams look —
+          mid-draft (try the draft yourself), mid-playoffs with a game live, and after the Super Bowl.
+          Only you see it, nothing is saved, and the real league isn&apos;t touched.
+        </p>
+      </div>
+      <button type="button" onClick={() => { setPreview({ stage: 'playoffs', mine: [] }); router.push('/fantasy') }} className={primary}>Fill sample players</button>
     </section>
   )
 }

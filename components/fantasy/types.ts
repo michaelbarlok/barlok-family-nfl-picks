@@ -1,4 +1,5 @@
 import type { Pos, Round, Slot, StatLine } from '@/lib/fantasy/rules'
+import type { PreviewStage } from '@/lib/fantasy/constants'
 
 /* What /api/fantasy/league and /api/fantasy/players send. */
 
@@ -74,6 +75,8 @@ export interface League {
   games: FGame[]
   corrections: FCorrection[]
   syncedAt: string | null
+  /** The admin's preview: sample players from the `from` season's playoffs, nothing real. */
+  preview?: { stage: PreviewStage; from: number; mine: string[] }
 }
 
 export interface PoolPlayer extends FPlayer { drafted: { member_id: string; pick_no: number } | null }

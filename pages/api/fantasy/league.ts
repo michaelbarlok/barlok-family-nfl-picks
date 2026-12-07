@@ -6,6 +6,8 @@ import { buildTeams, type GameRow, type PoolRow, type StatRow } from '@/lib/fant
 import { liveSync } from '@/lib/fantasy/sync'
 import { webFetch } from '@/lib/fantasy/http'
 import { totalPicks } from '@/lib/fantasy/rules'
+import { isPreviewStage } from '@/lib/fantasy/constants'
+import { loadSample, previewLeague, previewMine } from '@/lib/fantasy/preview'
 
 /**
  * GET /api/fantasy/league — the whole league for a member: who's in, the
@@ -14,6 +16,10 @@ import { totalPicks } from '@/lib/fantasy/rules'
  * reading it also refreshes the live points (at most every 10 seconds).
  *
  * Members and the admin only; anyone else gets "Not found".
+ *
+ * `?preview=draft|playoffs|final` (the admin only): the league filled with
+ * sample players from last season's playoffs instead — nothing read from or
+ * written to the real one but its members (see lib/fantasy/preview).
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
@@ -26,6 +32,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (caller.isAdmin && !caller.member) {
       const { data: me } = await supabase.from('bowl_players').select('id').eq('id', caller.userId).maybeSingle()
       if (me) await supabase.from('fantasy_members').upsert({ season: season.season, player_id: caller.userId }, { onConflict: 'season,player_id', ignoreDuplicates: true })
+    }
+    if (caller.isAdmin && isPreviewStage(req.query.preview)) {
+      const [members, sample] = await Promise.all([loadMembers(supabase, season.season), loadSample(season.season - 1, webFetch, webFetch)])
+      return res.status(200).json(previewLeague(sample, members, caller.userId, req.query.preview, previewMine(req.query.mine)))
     }
     if (season.status === 'drafted') {
       try { await liveSync(supabase, season.season, webFetch) } catch (err) { console.error('fantasy live sync:', err) }

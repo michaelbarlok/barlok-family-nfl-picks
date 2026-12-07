@@ -58,7 +58,7 @@ export function PhotoEditor({ avatar, hasPhoto, playerId, label, tone = 'bowls',
 }) {
   const { busy, choose, remove, input } = usePhotoEdit({ playerId, onDone })
   const main = tone === 'fantasy'
-    ? 'bg-gradient-to-b from-indigo-500 to-indigo-700 text-white'
+    ? 'bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950'
     : 'bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950'
   return (
     <div className="flex items-center gap-3.5" data-photo-editor={playerId ?? 'me'}>

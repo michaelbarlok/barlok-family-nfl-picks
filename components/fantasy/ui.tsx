@@ -4,12 +4,12 @@ import type { Pos } from '@/lib/fantasy/rules'
 
 /* Small pieces shared by the Playoff Fantasy pages. */
 
-/** Each position's colors (here, where Tailwind looks for class names). */
+/** Each position's colors (here, where Tailwind looks for class names) — none of them the league's orange. */
 export const POS_TONE: Record<Pos, { chip: string; card: string; text: string }> = {
   QB: { chip: 'bg-rose-500/15 text-rose-200 border-rose-500/30', card: 'bg-rose-500/[0.12] border-rose-500/30', text: 'text-rose-300' },
   RB: { chip: 'bg-emerald-500/15 text-emerald-200 border-emerald-500/30', card: 'bg-emerald-500/[0.12] border-emerald-500/30', text: 'text-emerald-300' },
-  WR: { chip: 'bg-sky-500/15 text-sky-200 border-sky-500/30', card: 'bg-sky-500/[0.12] border-sky-500/30', text: 'text-sky-300' },
-  TE: { chip: 'bg-amber-500/15 text-amber-200 border-amber-500/30', card: 'bg-amber-500/[0.12] border-amber-500/30', text: 'text-amber-300' },
+  WR: { chip: 'bg-zinc-300/15 text-zinc-100 border-zinc-300/30', card: 'bg-white/[0.07] border-zinc-400/30', text: 'text-zinc-200' },
+  TE: { chip: 'bg-yellow-400/15 text-yellow-100 border-yellow-400/30', card: 'bg-yellow-400/[0.10] border-yellow-400/30', text: 'text-yellow-300' },
 }
 
 /** The site's ordinary 404 — what anyone outside the league sees. */
@@ -56,12 +56,12 @@ export function Headshot({ url, name, size = 32 }: { url: string | null; name: s
   )
 }
 
-/** A member's photo, or their initial on the league's indigo. */
+/** A member's photo, or their initial on light gray. */
 export function MemberAvatar({ name, url, size = 28 }: { name: string; url: string | null; size?: number }) {
   const [broken, setBroken] = useState<string | null>(null)
   if (url && broken !== url) return <img src={url} alt="" onError={() => setBroken(url)} className="rounded-full object-cover border border-white/[0.08] shrink-0" style={{ width: size, height: size }} />
   return (
-    <span className="rounded-full flex items-center justify-center font-bold border border-white/[0.08] shrink-0 bg-gradient-to-br from-indigo-400 to-violet-600 text-white" style={{ width: size, height: size, fontSize: size * 0.4 }}>
+    <span className="rounded-full flex items-center justify-center font-bold border border-white/[0.08] shrink-0 bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900" style={{ width: size, height: size, fontSize: size * 0.4 }}>
       {name.charAt(0).toUpperCase()}
     </span>
   )

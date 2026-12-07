@@ -87,7 +87,7 @@ function OnClock({ league }: { league: League }) {
   const n = order.length
   return (
     <section data-on-clock={league.onClock.member_id}
-      className={`rounded-2xl p-4 border ${mine ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-zinc-950 border-amber-300 motion-safe:animate-bowl-nudge' : 'glass-card border-white/[0.08]'}`}>
+      className={`rounded-2xl p-4 border ${mine ? 'bg-gradient-to-br from-fantasy-400 to-fantasy-600 text-zinc-950 border-fantasy-300 motion-safe:animate-fantasy-nudge' : 'glass-card border-white/[0.08]'}`}>
       <div className="flex items-center gap-3">
         {!mine && (() => { const m = league.members.find(x => x.player_id === league.onClock!.member_id); return m ? <MemberAvatar name={m.name} url={m.avatar_url} size={36} /> : null })()}
         <div className="min-w-0">
@@ -118,7 +118,7 @@ function Board({ league }: { league: League }) {
           <tr>
             <th className="w-8" />
             {order.map(m => (
-              <th key={m.player_id} scope="col" className={`text-left font-normal align-bottom ${m.player_id === league.me ? 'text-indigo-200' : 'text-zinc-300'}`}>
+              <th key={m.player_id} scope="col" className={`text-left font-normal align-bottom ${m.player_id === league.me ? 'text-fantasy-200' : 'text-zinc-300'}`}>
                 <span className="flex items-center gap-1.5 px-1 pb-1 min-w-0">
                   <MemberAvatar name={m.name} url={m.avatar_url} size={22} />
                   <span className="text-xs font-semibold truncate">{firstName(m.name)}</span>
@@ -162,9 +162,9 @@ function BoardCell({ pickNo, n, pick, live, mine }: { pickNo: number; n: number;
     )
   }
   return (
-    <td className={`h-14 rounded-lg border px-1.5 py-1 align-top ${live ? 'border-amber-400 bg-amber-400/10 motion-safe:animate-pulse' : `border-dashed ${mine ? 'border-indigo-400/25' : 'border-white/[0.07]'}`}`} data-pick={pickNo} data-live={live || undefined}>
+    <td className={`h-14 rounded-lg border px-1.5 py-1 align-top ${live ? 'border-fantasy-400 bg-fantasy-500/10 motion-safe:animate-pulse' : `border-dashed ${mine ? 'border-fantasy-400/25' : 'border-white/[0.07]'}`}`} data-pick={pickNo} data-live={live || undefined}>
       <span className="block text-[9px] text-zinc-500 tabular-nums">{pickLabel(pickNo, n)}</span>
-      {live && <span className="block text-[10px] font-bold text-amber-300 mt-1">On the clock</span>}
+      {live && <span className="block text-[10px] font-bold text-fantasy-300 mt-1">On the clock</span>}
     </td>
   )
 }
@@ -283,14 +283,14 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
         <div role="tablist" aria-label="Position" className="grid grid-cols-5 gap-1">
           {(['ALL', ...POSITIONS] as const).map(p => (
             <button key={p} type="button" role="tab" aria-selected={pos === p} onClick={() => setPos(p)}
-              className={`h-8 rounded-lg text-xs font-bold transition ${pos === p ? (p === 'ALL' ? 'bg-indigo-500/25 text-indigo-100 ring-1 ring-indigo-400/40' : `${POS_TONE[p].chip} border`) : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'}`}>
+              className={`h-8 rounded-lg text-xs font-bold transition ${pos === p ? (p === 'ALL' ? 'bg-fantasy-500/20 text-fantasy-100 ring-1 ring-fantasy-400/40' : `${POS_TONE[p].chip} border`) : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'}`}>
               {p === 'ALL' ? 'All' : p}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search players" aria-label="Search players"
-            className="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+            className="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-fantasy-500/40" />
           <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team"
             className="h-9 px-2 rounded-lg bg-zinc-900 border border-white/[0.08] text-sm text-zinc-200">
             <option value="ALL">All teams</option>
@@ -303,7 +303,7 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
             <option value="team">Sort: Team</option>
           </select>
           <label className="h-9 flex items-center gap-1.5 text-xs text-zinc-400 select-none">
-            <input type="checkbox" checked={showTaken} onChange={e => setShowTaken(e.target.checked)} className="accent-indigo-500" />Show drafted
+            <input type="checkbox" checked={showTaken} onChange={e => setShowTaken(e.target.checked)} className="accent-fantasy-500" />Show drafted
           </label>
         </div>
       </div>
@@ -338,7 +338,7 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
                   ) : canPick ? (
                     why ? <span className="block max-w-[110px] text-[10px] leading-tight text-zinc-500">{why}</span>
                       : <button type="button" onClick={() => setConfirm(p)} disabled={busy}
-                          className="press h-8 px-3 rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-700 text-white text-xs font-bold hover:brightness-110 disabled:opacity-50">
+                          className="press h-8 px-3 rounded-lg bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 text-xs font-bold hover:brightness-110 disabled:opacity-50">
                           Draft
                         </button>
                   ) : null}
@@ -370,7 +370,7 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setConfirm(null)} disabled={busy} className="h-11 rounded-xl bg-white/[0.06] text-sm font-semibold text-zinc-200">Cancel</button>
-              <button type="button" onClick={() => draft(confirm)} disabled={busy} className="press h-11 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-700 text-sm font-bold text-white disabled:opacity-60">
+              <button type="button" onClick={() => draft(confirm)} disabled={busy} className="press h-11 rounded-xl bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-sm font-bold text-zinc-950 disabled:opacity-60">
                 {busy ? 'Drafting…' : 'Draft him'}
               </button>
             </div>

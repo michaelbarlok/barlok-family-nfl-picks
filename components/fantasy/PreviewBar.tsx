@@ -21,9 +21,9 @@ export default function PreviewBar({ league }: { league: League }) {
   }
   return (
     <div className="max-w-5xl mx-auto px-4 pt-3" data-preview-bar>
-      <div className="rounded-2xl border border-sky-500/25 bg-sky-500/[0.07] px-3 py-2.5">
+      <div className="rounded-2xl border border-white/[0.12] bg-white/[0.05] px-3 py-2.5">
         <div className="flex items-start gap-2">
-          <p className="flex-1 min-w-0 text-xs text-sky-100/90 leading-snug">
+          <p className="flex-1 min-w-0 text-xs text-zinc-300 leading-snug">
             <strong className="text-white">Preview with sample players</strong> from the {from}–{String(from + 1).slice(-2)} playoffs, with their real stats.
             Only you see this, and nothing is saved.
           </p>
@@ -37,14 +37,14 @@ export default function PreviewBar({ league }: { league: League }) {
             const on = preview.stage === s.id && !onAdmin
             return (
               <button key={s.id} type="button" role="tab" aria-selected={on} onClick={() => show(s.id)}
-                className={`h-8 rounded-lg text-[11px] font-semibold leading-tight transition ${on ? 'bg-sky-400/25 text-white ring-1 ring-sky-300/40' : 'bg-white/[0.04] text-sky-100/70 hover:text-white'}`}>
+                className={`h-8 rounded-lg text-[11px] font-semibold leading-tight transition ${on ? 'bg-fantasy-500/20 text-white ring-1 ring-fantasy-400/50' : 'bg-white/[0.04] text-zinc-400 hover:text-white'}`}>
                 {s.label}
               </button>
             )
           })}
         </div>
         {preview.stage === 'draft' && !onAdmin && preview.mine.length > 0 && (
-          <button type="button" onClick={() => setPreview({ stage: 'draft', mine: [] })} className="mt-2 text-[11px] font-semibold text-sky-200 hover:text-white">
+          <button type="button" onClick={() => setPreview({ stage: 'draft', mine: [] })} className="mt-2 text-[11px] font-semibold text-fantasy-300 hover:text-fantasy-200">
             Start the mock draft over
           </button>
         )}

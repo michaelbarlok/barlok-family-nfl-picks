@@ -102,7 +102,7 @@ export default function FantasyAdmin() {
 type Act = (action: string, body?: Record<string, unknown>, done?: (v: AdminView) => string | null) => Promise<void>
 const card = 'glass-card rounded-2xl p-4'
 const btn = 'press h-9 px-4 rounded-xl text-sm font-semibold transition disabled:opacity-50'
-const primary = `${btn} bg-gradient-to-b from-indigo-500 to-indigo-700 text-white hover:brightness-110`
+const primary = `${btn} bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 hover:brightness-110`
 const quiet = `${btn} bg-white/[0.06] text-zinc-200 hover:bg-white/[0.1]`
 
 function Status({ view }: { view: AdminView }) {
@@ -129,7 +129,7 @@ function SamplePlayers({ season }: { season: number }) {
   const last = `${season - 1}–${String(season).slice(-2)}`
   if (preview.stage) {
     return (
-      <section aria-label="Preview with sample players" className="rounded-2xl p-4 space-y-3 border bg-sky-500/[0.06] border-sky-500/20">
+      <section aria-label="Preview with sample players" className="rounded-2xl p-4 space-y-3 border bg-fantasy-500/[0.06] border-fantasy-500/25">
         <div>
           <p className="text-sm font-semibold text-white">Sample players are on</p>
           <p className="text-xs text-zinc-400 mt-1">
@@ -176,7 +176,7 @@ function Members({ view, me, busy, act }: { view: AdminView; me: string; busy: s
           <li key={p.id}>
             <label className="flex items-center gap-2.5 py-2 cursor-pointer">
               <input type="checkbox" checked={picked.has(p.id)} disabled={locked || p.id === me}
-                onChange={e => { const s = new Set(picked); if (e.target.checked) s.add(p.id); else s.delete(p.id); setPicked(s) }} className="accent-indigo-500 w-4 h-4" />
+                onChange={e => { const s = new Set(picked); if (e.target.checked) s.add(p.id); else s.delete(p.id); setPicked(s) }} className="accent-fantasy-500 w-4 h-4" />
               <MemberAvatar name={p.name} url={p.avatar_url} size={26} />
               <span className="min-w-0"><span className="block text-sm text-white truncate">{p.name}{p.id === me ? ' (you)' : ''}</span><span className="block text-[11px] text-zinc-500 truncate">{p.email}</span></span>
             </label>
@@ -206,7 +206,7 @@ function Order({ view, busy, act }: { view: AdminView; busy: string; act: Act })
           if (!m) return null
           return (
             <li key={id} className="flex items-center gap-2.5 rounded-lg bg-white/[0.03] px-2.5 py-1.5" data-order={id}>
-              <span className="w-5 text-right text-sm font-bold text-indigo-300 tabular-nums">{i + 1}</span>
+              <span className="w-5 text-right text-sm font-bold text-fantasy-300 tabular-nums">{i + 1}</span>
               <MemberAvatar name={m.name} url={m.avatar_url} size={24} />
               <span className="flex-1 text-sm text-white truncate">{m.name}</span>
               {!locked && <>
@@ -248,7 +248,7 @@ function Teams({ view, busy, act }: { view: AdminView; busy: string; act: Act })
           return (
             <button key={t.abbr} type="button" disabled={locked} aria-pressed={on} title={t.name}
               onClick={() => { const s = new Set(chosen); if (on) s.delete(t.abbr); else s.add(t.abbr); setChosen(s) }}
-              className={`flex flex-col items-center gap-0.5 rounded-lg border py-1.5 text-[10px] font-bold transition ${on ? 'border-indigo-400/60 bg-indigo-500/15 text-white' : 'border-white/[0.06] text-zinc-500 opacity-60 hover:opacity-100'}`}>
+              className={`flex flex-col items-center gap-0.5 rounded-lg border py-1.5 text-[10px] font-bold transition ${on ? 'border-fantasy-400/60 bg-fantasy-500/15 text-white' : 'border-white/[0.06] text-zinc-500 opacity-60 hover:opacity-100'}`}>
               <NflLogo team={t.abbr} size={22} />{t.abbr}
             </button>
           )

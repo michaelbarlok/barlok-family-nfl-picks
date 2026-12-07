@@ -32,7 +32,7 @@ export default function FantasyHeader({ league, title }: { league: League; title
         <div className="max-w-5xl mx-auto px-4">
           <div className="flex items-center justify-between gap-2 py-3">
             <Link href="/fantasy" className="flex items-center gap-2.5 min-w-0">
-              <span aria-hidden="true" className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-700 flex items-center justify-center text-base shadow-lg shadow-indigo-900/40 shrink-0">🏈</span>
+              <span aria-hidden="true" className="w-8 h-8 rounded-xl bg-gradient-to-br from-fantasy-400 to-fantasy-700 flex items-center justify-center text-base shadow-lg shadow-fantasy-900/40 shrink-0">🏈</span>
               <span className="min-w-0">
                 <span className="block font-semibold text-white text-sm leading-tight truncate">{FANTASY_NAME}</span>
                 <span className="block text-[11px] text-zinc-500 truncate">{fantasySeasonLabel(league.season)}</span>
@@ -46,10 +46,10 @@ export default function FantasyHeader({ league, title }: { league: League; title
               const on = t.href === '/fantasy' ? router.pathname === '/fantasy' : router.pathname.startsWith(t.href)
               return (
                 <Link key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
-                  className={`shrink-0 h-8 flex items-center px-3 text-[13px] font-medium rounded-full whitespace-nowrap transition ${on ? 'bg-indigo-500/20 text-indigo-100' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'}`}>
+                  className={`shrink-0 h-8 flex items-center px-3 text-[13px] font-medium rounded-full whitespace-nowrap transition ${on ? 'bg-fantasy-500/15 text-fantasy-200' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'}`}>
                   {t.label}
                   {t.href === '/fantasy/draft' && league.status === 'drafting' && (
-                    <span className={`ml-1.5 w-2 h-2 rounded-full ${league.onClock?.member_id === league.me ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} aria-label={league.onClock?.member_id === league.me ? "you're on the clock" : 'draft is on'} />
+                    <span className={`ml-1.5 w-2 h-2 rounded-full ${league.onClock?.member_id === league.me ? 'bg-fantasy-400 animate-pulse' : 'bg-zinc-300'}`} aria-label={league.onClock?.member_id === league.me ? "you're on the clock" : 'draft is on'} />
                   )}
                 </Link>
               )

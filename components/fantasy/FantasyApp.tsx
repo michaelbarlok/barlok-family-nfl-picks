@@ -27,7 +27,7 @@ export default function FantasyApp({ Component, pageProps, routeKey, navState }:
             <style>{'html, body { background-color: #09090b; }'}</style>
           </Head>
           <div className={`fixed top-0 left-0 right-0 h-[2px] z-[100] transition-opacity duration-400 pointer-events-none ${navState === 'loading' ? 'opacity-100' : 'opacity-0'}`}>
-            <div className="h-full bg-gradient-to-r from-indigo-600 via-violet-400 to-indigo-600" />
+            <div className="h-full bg-gradient-to-r from-fantasy-600 via-fantasy-300 to-fantasy-600" />
           </div>
           <Component key={routeKey} {...pageProps} />
         </ToastProvider>

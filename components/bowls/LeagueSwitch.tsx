@@ -33,7 +33,7 @@ export function LeagueSwitch({ current, nfl = true, bowls = true, fantasy = fals
       )}
       {fantasy && (
         <Link href="/fantasy" aria-label="Fantasy" title="Playoff Fantasy" aria-current={current === 'fantasy' ? 'page' : undefined}
-          className={`${base} ${current === 'fantasy' ? 'bg-indigo-600 text-white shadow-sm' : off}`}>
+          className={`${base} ${current === 'fantasy' ? 'bg-fantasy-500 text-zinc-950 shadow-sm' : off}`}>
           <span aria-hidden="true" className="w-4 h-4 flex items-center justify-center text-[13px] leading-none">🏈</span><span className="hidden sm:inline">Fantasy</span>
         </Link>
       )}

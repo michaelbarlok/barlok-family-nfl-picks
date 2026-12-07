@@ -23,6 +23,10 @@
     {
       "path": "/api/bowls/cron-results",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/fantasy/cron",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

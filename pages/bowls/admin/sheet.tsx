@@ -12,7 +12,7 @@ import BowlHeader from '@/components/bowls/BowlHeader'
 import { PHASE_TONE, TeamLine } from '@/components/bowls/ui'
 import SheetBoard from '@/components/bowls/SheetBoard'
 
-interface PullSummary { added: number; updated: number; finals: string[]; removed: string[]; notFound: string[]; pulledAt: string }
+interface PullSummary { added: number; updated: number; finals: string[]; removed: string[]; notFound: string[]; pulledAt: string; linked?: number }
 interface SheetAdmin {
   season: number
   status: 'setup' | 'open' | 'locked' | 'complete'
@@ -200,6 +200,7 @@ export default function SheetBuilder() {
                   <p>{pulled.added ? `${pulled.added} new games · ` : ''}{pulled.updated} updated{pulled.finals.length ? ` · ${pulled.finals.length} newly final` : ''}</p>
                   {pulled.removed.length > 0 && <p className="text-red-300">Canceled or postponed — off the pick&apos;em: {pulled.removed.join(', ')}</p>}
                   {pulled.notFound.length > 0 && <p className="text-yellow-300">Not found on ESPN this time: {pulled.notFound.join(', ')}</p>}
+                  {!!pulled.linked && <p className="text-yellow-200">Linked {pulled.linked} playoff {pulled.linked === 1 ? 'slot' : 'slots'} from the rankings — check the bracket below against the official one.</p>}
                 </div>
               )}
             </section>

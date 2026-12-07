@@ -12,6 +12,7 @@ import {
 } from '@/components/bowls/board'
 import { GameCast, LiveTag, PlayFlash } from '@/components/bowls/live'
 import { BracketView } from '@/components/bowls/Bracket'
+import { PickProgress } from '@/components/bowls/PickProgress'
 import { ourSide, scoreOf, type BowlLive } from '@/lib/bowls/live'
 import { useBowlLive, useBowlPlays, type PlayEvent } from '@/lib/bowls/useBowlLive'
 
@@ -173,7 +174,13 @@ export default function AllPicks() {
 
         {error ? <div className="glass-card rounded-2xl p-4 text-sm text-red-400">{error}</div>
           : !board ? <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="skeleton h-40 rounded-2xl" />)}</div>
-          : board.hidden ? <HiddenUntilLock board={board} what="Everyone's picks" />
+          : board.hidden ? (
+            <>
+              <HiddenUntilLock board={board} what="Everyone's picks" />
+              {/* Until then: how many each person has made, never what. */}
+              <PickProgress me={player?.id} />
+            </>
+          )
           : (
             <>
               <Segmented label="View" value={view} onChange={chooseView}

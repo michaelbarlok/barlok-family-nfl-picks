@@ -6,6 +6,7 @@ import { bowlSeasonLabel } from '@/lib/bowls/constants'
 import { useToast } from '@/components/Toast'
 import AdminTabs from '@/components/bowls/AdminTabs'
 import BowlHeader, { BowlAvatar } from '@/components/bowls/BowlHeader'
+import { usePhotoEdit } from '@/components/bowls/PhotoEdit'
 
 interface AdminPlayer {
   id: string
@@ -397,7 +398,7 @@ export default function BowlAdmin() {
             players.map(p => (
               <div key={p.id} className="px-4 py-2.5 border-b border-white/[0.04] last:border-0">
               <div className="flex items-center gap-3">
-                <BowlAvatar name={p.name} url={p.avatar_url} size={32} />
+                <PlayerPhoto id={p.id} name={p.name} url={p.avatar_url} onDone={load} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-white truncate">
                     {p.name}
@@ -527,5 +528,20 @@ function ManagerPicker({ label, pickers, chosen, onChange }: {
         </div>
       )}
     </fieldset>
+  )
+}
+
+/** A player's photo in the list — tap it to change it (the admin can set anyone's). */
+function PlayerPhoto({ id, name, url, onDone }: { id: string; name: string; url: string | null; onDone: () => void }) {
+  const { busy, choose, input } = usePhotoEdit({ playerId: id, onDone })
+  return (
+    <>
+      <button type="button" onClick={choose} disabled={!!busy} aria-label={`Change ${name}'s photo`} title="Change photo"
+        className={`relative shrink-0 rounded-full group ${busy ? 'opacity-50' : ''}`}>
+        <BowlAvatar name={name} url={url} size={32} />
+        <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-zinc-800 border border-white/[0.12] text-[9px] flex items-center justify-center text-zinc-300 group-hover:bg-yellow-500 group-hover:text-zinc-950 transition">✎</span>
+      </button>
+      {input}
+    </>
   )
 }

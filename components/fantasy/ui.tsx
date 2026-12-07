@@ -58,8 +58,8 @@ export function Headshot({ url, name, size = 32 }: { url: string | null; name: s
 
 /** A member's photo, or their initial on the league's indigo. */
 export function MemberAvatar({ name, url, size = 28 }: { name: string; url: string | null; size?: number }) {
-  const [broken, setBroken] = useState(false)
-  if (url && !broken) return <img src={url} alt="" onError={() => setBroken(true)} className="rounded-full object-cover border border-white/[0.08] shrink-0" style={{ width: size, height: size }} />
+  const [broken, setBroken] = useState<string | null>(null)
+  if (url && broken !== url) return <img src={url} alt="" onError={() => setBroken(url)} className="rounded-full object-cover border border-white/[0.08] shrink-0" style={{ width: size, height: size }} />
   return (
     <span className="rounded-full flex items-center justify-center font-bold border border-white/[0.08] shrink-0 bg-gradient-to-br from-indigo-400 to-violet-600 text-white" style={{ width: size, height: size, fontSize: size * 0.4 }}>
       {name.charAt(0).toUpperCase()}

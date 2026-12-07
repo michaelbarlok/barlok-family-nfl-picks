@@ -1,4 +1,5 @@
 import Head from 'next/head'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
@@ -6,6 +7,7 @@ import { LeagueSwitch } from '@/components/bowls/LeagueSwitch'
 import { FANTASY_NAME, fantasySeasonLabel } from '@/lib/fantasy/constants'
 import { MemberAvatar } from '@/components/fantasy/ui'
 import PreviewBar from '@/components/fantasy/PreviewBar'
+import { PhotoEditor } from '@/components/bowls/PhotoEdit'
 import type { League } from '@/components/fantasy/types'
 
 /**
@@ -37,7 +39,7 @@ export default function FantasyHeader({ league, title }: { league: League; title
               </span>
             </Link>
             <LeagueSwitch current="fantasy" nfl={!!nflProfile} bowls={!!player} fantasy className="ml-auto" />
-            {me && <MemberAvatar name={me.name} url={me.avatar_url} size={32} />}
+            {me && <You name={me.name} url={player ? player.avatar_url : me.avatar_url} />}
           </div>
           <nav aria-label={FANTASY_NAME} className="flex items-center gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
             {tabs.map(t => {
@@ -57,6 +59,34 @@ export default function FantasyHeader({ league, title }: { league: League; title
       </header>
       <PreviewBar league={league} />
     </>
+  )
+}
+
+/** Your photo, top right — tap it to change it (the same photo as in the Bowl Pick'em). */
+function You({ name, url }: { name: string; url: string | null }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent | TouchEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('touchstart', away)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away) }
+  }, [open])
+  return (
+    <div className="relative shrink-0" ref={ref}>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-label="Your photo" aria-expanded={open} className="block rounded-full">
+        <MemberAvatar name={name} url={url} size={32} />
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Your photo" className="absolute right-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-2xl bg-zinc-900 border border-white/[0.1] shadow-2xl shadow-black/50 p-4 z-50 animate-fade-in">
+          <PhotoEditor tone="fantasy" hasPhoto={!!url}
+            avatar={<MemberAvatar name={name} url={url} size={52} />}
+            label={<><p className="text-sm font-semibold text-white truncate">{name}</p><p className="text-[11px] text-zinc-500 leading-snug">Your photo here and in the Bowl Pick&apos;em.</p></>}
+          />
+        </div>
+      )}
+    </div>
   )
 }
 

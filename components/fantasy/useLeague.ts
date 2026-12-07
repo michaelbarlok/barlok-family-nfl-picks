@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { previewQuery, usePreview } from '@/components/fantasy/preview'
+import { PHOTO_CHANGED } from '@/lib/bowls/photoClient'
 import type { League } from '@/components/fantasy/types'
 
 /**
@@ -63,6 +64,12 @@ export function useLeague({ real = false }: { real?: boolean } = {}) {
     const id = setInterval(() => { if (document.visibilityState === 'visible') read(true) }, every)
     return () => clearInterval(id)
   }, [every, read])
+  // A photo changed (yours, from the header): everyone's photos, read again.
+  useEffect(() => {
+    const changed = () => load()
+    window.addEventListener(PHOTO_CHANGED, changed)
+    return () => window.removeEventListener(PHOTO_CHANGED, changed)
+  }, [load])
   useEffect(() => {
     const back = () => { if (document.visibilityState === 'visible' && state === 'ok') read(true) }
     document.addEventListener('visibilitychange', back)

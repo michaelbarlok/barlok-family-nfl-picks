@@ -10,10 +10,11 @@ import { refreshBowlDevice } from '@/lib/bowls/pushClient'
 let deviceRefreshed = false
 
 export function BowlAvatar({ name, url, size = 32 }: { name: string; url?: string | null; size?: number }) {
-  const [broken, setBroken] = useState(false)
-  if (url && !broken) {
+  // The photo that failed, so a new one (after a change) gets its chance.
+  const [broken, setBroken] = useState<string | null>(null)
+  if (url && broken !== url) {
     return (
-      <img src={url} alt="" onError={() => setBroken(true)}
+      <img src={url} alt="" onError={() => setBroken(url)}
         className="rounded-full object-cover border border-white/[0.08] shrink-0" style={{ width: size, height: size }} />
     )
   }
@@ -166,7 +167,7 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
                   )}
                   {player && (
                     <Link href="/bowls/settings" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm text-zinc-300 hover:bg-white/[0.06] transition">
-                      Notifications
+                      Photo &amp; notifications
                     </Link>
                   )}
                   <button

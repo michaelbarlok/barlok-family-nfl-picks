@@ -34,8 +34,8 @@ export default function FantasyHome() {
 function BeforeDraft({ league }: { league: League }) {
   const ordered = league.members.slice().sort((a, b) => (a.draft_slot ?? 99) - (b.draft_slot ?? 99))
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/80 via-zinc-900 to-zinc-950 p-5">
-      <p className="text-indigo-300 text-xs font-semibold uppercase tracking-wider">Before the draft</p>
+    <section className="relative overflow-hidden rounded-2xl border border-fantasy-500/25 bg-gradient-to-br from-fantasy-950/60 via-zinc-900 to-zinc-950 p-5">
+      <p className="text-fantasy-300 text-xs font-semibold uppercase tracking-wider">Before the draft</p>
       <h1 className="text-2xl font-bold text-white mt-0.5">You&apos;re in.</h1>
       <p className="text-sm text-zinc-300 mt-2">
         Five managers draft offensive players from the NFL playoff teams — one player per team. Points pile up through the Super Bowl.
@@ -43,9 +43,9 @@ function BeforeDraft({ league }: { league: League }) {
       <ol className="mt-4 space-y-1.5">
         {ordered.map(m => (
           <li key={m.player_id} className="flex items-center gap-2.5">
-            <span className="w-5 text-right text-xs font-bold text-indigo-300 tabular-nums">{m.draft_slot ?? '·'}</span>
+            <span className="w-5 text-right text-xs font-bold text-fantasy-300 tabular-nums">{m.draft_slot ?? '·'}</span>
             <MemberAvatar name={m.name} url={m.avatar_url} size={26} />
-            <span className={`text-sm ${m.player_id === league.me ? 'text-indigo-100 font-semibold' : 'text-zinc-200'}`}>{m.name}</span>
+            <span className={`text-sm ${m.player_id === league.me ? 'text-fantasy-100 font-semibold' : 'text-zinc-200'}`}>{m.name}</span>
           </li>
         ))}
       </ol>
@@ -58,12 +58,12 @@ function DraftOn({ league }: { league: League }) {
   const mine = league.onClock?.member_id === league.me
   const who = league.members.find(m => m.player_id === league.onClock?.member_id)
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/80 via-zinc-900 to-zinc-950 p-5">
-      <p className="text-indigo-300 text-xs font-semibold uppercase tracking-wider">The draft is on</p>
+    <section className="relative overflow-hidden rounded-2xl border border-fantasy-500/25 bg-gradient-to-br from-fantasy-950/60 via-zinc-900 to-zinc-950 p-5">
+      <p className="text-fantasy-300 text-xs font-semibold uppercase tracking-wider">The draft is on</p>
       <h1 className="text-2xl font-bold text-white mt-0.5">{mine ? "You're on the clock!" : `${who ? firstName(who.name) : 'Someone'} is picking`}</h1>
       <p className="text-sm text-zinc-300 mt-2">Round {league.onClock?.round} · pick {league.onClock?.pick_no} of {league.totalPicks}.</p>
       <Link href="/fantasy/draft"
-        className={`press inline-block mt-4 w-full sm:w-auto text-center px-6 py-3 rounded-xl font-bold text-sm transition ${mine ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-zinc-950 motion-safe:animate-bowl-nudge' : 'bg-gradient-to-b from-indigo-500 to-indigo-700 text-white hover:brightness-110'}`}>
+        className={`press inline-block mt-4 w-full sm:w-auto text-center px-6 py-3 rounded-xl font-bold text-sm transition ${mine ? 'bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 motion-safe:animate-fantasy-nudge' : 'bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 hover:brightness-110'}`}>
         {mine ? 'Make your pick' : 'Watch the draft board'}
       </Link>
     </section>
@@ -83,8 +83,8 @@ function Standings({ league }: { league: League }) {
         {league.teams.map(t => (
           <li key={t.member_id}>
             <Link href={`/fantasy/teams#${t.member_id}`} data-team={t.member_id}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.05] ${t.member_id === league.me ? 'bg-indigo-500/[0.08] ring-1 ring-inset ring-indigo-400/30' : 'bg-white/[0.02]'}`}>
-              <span className={`w-6 text-center text-sm font-extrabold tabular-nums ${t.rank === 1 ? 'text-amber-300' : 'text-zinc-400'}`}>{t.tied ? 'T' : ''}{t.rank}</span>
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.05] ${t.member_id === league.me ? 'bg-fantasy-500/[0.08] ring-1 ring-inset ring-fantasy-400/30' : 'bg-white/[0.02]'}`}>
+              <span className={`w-6 text-center text-sm font-extrabold tabular-nums ${t.rank === 1 ? 'text-fantasy-400' : 'text-zinc-400'}`}>{t.tied ? 'T' : ''}{t.rank}</span>
               <MemberAvatar name={t.name} url={t.avatar_url} size={34} />
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-semibold text-white truncate">{t.name}</span>
@@ -139,7 +139,7 @@ function Games({ games }: { games: FGame[] }) {
         ))}
       </div>
       {rounds.length > 2 && (
-        <button type="button" onClick={() => setOpen(!open)} className="mt-2 text-xs font-semibold text-indigo-300 hover:text-indigo-200">{open ? 'Show fewer' : 'Show every round'}</button>
+        <button type="button" onClick={() => setOpen(!open)} className="mt-2 text-xs font-semibold text-fantasy-300 hover:text-fantasy-200">{open ? 'Show fewer' : 'Show every round'}</button>
       )}
     </section>
   )

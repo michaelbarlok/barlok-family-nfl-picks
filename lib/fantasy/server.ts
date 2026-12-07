@@ -113,5 +113,5 @@ export async function sendFantasyEmail(to: string, subject: string, bodyHtml: st
 }
 
 export function fantasyButton(href: string, label: string): string {
-  return `<p style="margin: 0 0 24px;"><a href="${href}" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 24px; border-radius: 10px;">${label}</a></p>`
+  return `<p style="margin: 0 0 24px;"><a href="${href}" style="display: inline-block; background: #FF8200; color: #14181f; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 24px; border-radius: 10px;">${label}</a></p>`
 }

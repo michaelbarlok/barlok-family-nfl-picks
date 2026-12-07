@@ -1,10 +1,13 @@
 import Head from 'next/head'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { LeagueSwitch } from '@/components/bowls/LeagueSwitch'
 import { FANTASY_NAME, fantasySeasonLabel } from '@/lib/fantasy/constants'
 import { MemberAvatar } from '@/components/fantasy/ui'
+import PreviewBar from '@/components/fantasy/PreviewBar'
+import { PhotoEditor } from '@/components/bowls/PhotoEdit'
 import type { League } from '@/components/fantasy/types'
 
 /**
@@ -29,24 +32,24 @@ export default function FantasyHeader({ league, title }: { league: League; title
         <div className="max-w-5xl mx-auto px-4">
           <div className="flex items-center justify-between gap-2 py-3">
             <Link href="/fantasy" className="flex items-center gap-2.5 min-w-0">
-              <span aria-hidden="true" className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-700 flex items-center justify-center text-base shadow-lg shadow-indigo-900/40 shrink-0">🏈</span>
+              <span aria-hidden="true" className="w-8 h-8 rounded-xl bg-gradient-to-br from-fantasy-400 to-fantasy-700 flex items-center justify-center text-base shadow-lg shadow-fantasy-900/40 shrink-0">🏈</span>
               <span className="min-w-0">
                 <span className="block font-semibold text-white text-sm leading-tight truncate">{FANTASY_NAME}</span>
                 <span className="block text-[11px] text-zinc-500 truncate">{fantasySeasonLabel(league.season)}</span>
               </span>
             </Link>
             <LeagueSwitch current="fantasy" nfl={!!nflProfile} bowls={!!player} fantasy className="ml-auto" />
-            {me && <MemberAvatar name={me.name} url={me.avatar_url} size={32} />}
+            {me && <You name={me.name} url={player ? player.avatar_url : me.avatar_url} />}
           </div>
           <nav aria-label={FANTASY_NAME} className="flex items-center gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
             {tabs.map(t => {
               const on = t.href === '/fantasy' ? router.pathname === '/fantasy' : router.pathname.startsWith(t.href)
               return (
                 <Link key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
-                  className={`shrink-0 h-8 flex items-center px-3 text-[13px] font-medium rounded-full whitespace-nowrap transition ${on ? 'bg-indigo-500/20 text-indigo-100' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'}`}>
+                  className={`shrink-0 h-8 flex items-center px-3 text-[13px] font-medium rounded-full whitespace-nowrap transition ${on ? 'bg-fantasy-500/15 text-fantasy-200' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'}`}>
                   {t.label}
                   {t.href === '/fantasy/draft' && league.status === 'drafting' && (
-                    <span className={`ml-1.5 w-2 h-2 rounded-full ${league.onClock?.member_id === league.me ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} aria-label={league.onClock?.member_id === league.me ? "you're on the clock" : 'draft is on'} />
+                    <span className={`ml-1.5 w-2 h-2 rounded-full ${league.onClock?.member_id === league.me ? 'bg-fantasy-400 animate-pulse' : 'bg-zinc-300'}`} aria-label={league.onClock?.member_id === league.me ? "you're on the clock" : 'draft is on'} />
                   )}
                 </Link>
               )
@@ -54,7 +57,36 @@ export default function FantasyHeader({ league, title }: { league: League; title
           </nav>
         </div>
       </header>
+      <PreviewBar league={league} />
     </>
+  )
+}
+
+/** Your photo, top right — tap it to change it (the same photo as in the Bowl Pick'em). */
+function You({ name, url }: { name: string; url: string | null }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent | TouchEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('touchstart', away)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away) }
+  }, [open])
+  return (
+    <div className="relative shrink-0" ref={ref}>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-label="Your photo" aria-expanded={open} className="block rounded-full">
+        <MemberAvatar name={name} url={url} size={32} />
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Your photo" className="absolute right-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-2xl bg-zinc-900 border border-white/[0.1] shadow-2xl shadow-black/50 p-4 z-50 animate-fade-in">
+          <PhotoEditor tone="fantasy" hasPhoto={!!url}
+            avatar={<MemberAvatar name={name} url={url} size={52} />}
+            label={<><p className="text-sm font-semibold text-white truncate">{name}</p><p className="text-[11px] text-zinc-500 leading-snug">Your photo here and in the Bowl Pick&apos;em.</p></>}
+          />
+        </div>
+      )}
+    </div>
   )
 }
 

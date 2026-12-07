@@ -39,9 +39,9 @@ export default function FantasyTeams() {
 function TeamCard({ team: t, league }: { team: FTeam; league: League }) {
   const rounds = ROUND_ORDER.filter(r => league.teams.some(x => x.byRound[r] !== undefined))
   return (
-    <section id={t.member_id} className={`glass-card rounded-2xl overflow-hidden scroll-mt-28 ${t.member_id === league.me ? 'ring-1 ring-indigo-400/40' : ''}`} aria-label={`${t.name}'s team`}>
+    <section id={t.member_id} className={`glass-card rounded-2xl overflow-hidden scroll-mt-28 ${t.member_id === league.me ? 'ring-1 ring-fantasy-400/40' : ''}`} aria-label={`${t.name}'s team`}>
       <div className="flex items-center gap-3 px-4 py-3 border-b border-white/[0.06]">
-        {league.status !== 'drafting' && <span className={`w-6 text-center text-sm font-extrabold tabular-nums ${t.rank === 1 ? 'text-amber-300' : 'text-zinc-400'}`}>{t.tied ? 'T' : ''}{t.rank}</span>}
+        {league.status !== 'drafting' && <span className={`w-6 text-center text-sm font-extrabold tabular-nums ${t.rank === 1 ? 'text-fantasy-400' : 'text-zinc-400'}`}>{t.tied ? 'T' : ''}{t.rank}</span>}
         <MemberAvatar name={t.name} url={t.avatar_url} size={34} />
         <span className="flex-1 min-w-0">
           <span className="block text-sm font-bold text-white truncate">{t.name}{t.member_id === league.me ? ' (you)' : ''}</span>

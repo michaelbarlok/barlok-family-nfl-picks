@@ -2,15 +2,21 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
-import BowlHeader from '@/components/bowls/BowlHeader'
+import BowlHeader, { BowlAvatar } from '@/components/bowls/BowlHeader'
+import { PhotoEditor } from '@/components/bowls/PhotoEdit'
 import {
   getPushState, loadBowlNotifications, setBowlPush, setEmailReminders,
   type BowlNotifications, type PushState,
 } from '@/lib/bowls/pushClient'
 
 /**
- * Bowl Pick'em notifications — the bowl's own switches, separate from the
- * NFL's. Reminder emails follow the person; push is per device, so a phone
+ * Your Bowl Pick'em settings: your photo (and those of any managed players
+ * you pick for), and notifications.
+ *
+ * The photo is the Bowl Pick'em's own copy — changing it here leaves the NFL
+ * photo alone (that one's changed in the NFL app).
+ *
+ * Notifications are the bowl's own switches, separate from the NFL's. Reminder emails follow the person; push is per device, so a phone
  * and a laptop can choose differently.
  *
  * Push has states a switch can't show: iPhones only allow it once the app is
@@ -25,6 +31,8 @@ export default function BowlSettings() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
+  // Players you make picks for (no login of their own): their photos are yours to set.
+  const [managed, setManaged] = useState<{ id: string; name: string; avatar_url: string | null }[]>([])
 
   useEffect(() => { if (!loading && !account) router.replace('/bowls/login') }, [loading, account, router])
 
@@ -39,6 +47,13 @@ export default function BowlSettings() {
   }, [token])
 
   useEffect(() => { if (player) load() }, [player, load])
+  const loadManaged = useCallback(async () => {
+    try {
+      const res = await fetch('/api/bowls/photo', { headers: { Authorization: `Bearer ${await token()}` } })
+      if (res.ok) setManaged(((await res.json()).players ?? []).filter((p: { self: boolean }) => !p.self))
+    } catch { /* just your own photo then */ }
+  }, [token])
+  useEffect(() => { if (player) loadManaged() }, [player?.id, loadManaged]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const flash = (text: string) => { setSaved(text); setTimeout(() => setSaved(s => (s === text ? '' : s)), 2500) }
 
@@ -87,12 +102,36 @@ export default function BowlSettings() {
 
   return (
     <div className="min-h-screen bg-zinc-950 pb-16">
-      <BowlHeader subtitle="Notifications" />
+      <BowlHeader subtitle="Settings" />
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-4 animate-fade-in">
         <div>
-          <h1 className="text-xl font-bold text-white">Notifications</h1>
-          <p className="text-sm text-zinc-500 mt-1">For the Bowl Pick&apos;em only — your NFL settings don&apos;t change.</p>
+          <h1 className="text-xl font-bold text-white">Photo &amp; notifications</h1>
+          <p className="text-sm text-zinc-500 mt-1">For the Bowl Pick&apos;em only — your NFL photo and settings don&apos;t change.</p>
         </div>
+
+        {player && (
+          <section aria-labelledby="photo-h" className="rounded-2xl border border-white/[0.06] bg-zinc-900/60 p-4" id="photo">
+            <h2 id="photo-h" className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-3">Your photo</h2>
+            <PhotoEditor
+              avatar={<BowlAvatar name={player.name} url={player.avatar_url} size={64} />}
+              hasPhoto={!!player.avatar_url}
+              label={<><p className="text-sm font-semibold text-white truncate">{player.name}</p><p className="text-xs text-zinc-500">Shows next to your picks, in the standings and in Talk.</p></>}
+            />
+            {managed.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-white/[0.06] space-y-3">
+                <p className="text-xs text-zinc-500">Players you pick for</p>
+                {managed.map(m => (
+                  <PhotoEditor key={m.id} playerId={m.id}
+                    avatar={<BowlAvatar name={m.name} url={m.avatar_url} size={44} />}
+                    hasPhoto={!!m.avatar_url}
+                    label={<p className="text-sm font-medium text-white truncate">{m.name}</p>}
+                    onDone={url => setManaged(ms => ms.map(x => (x.id === m.id ? { ...x, avatar_url: url } : x)))}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {!loading && account && !player && (
           <div className="rounded-2xl border border-white/[0.06] bg-zinc-900/60 p-5 text-sm text-zinc-400">

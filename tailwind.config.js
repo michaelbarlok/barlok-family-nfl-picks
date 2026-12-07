@@ -24,6 +24,20 @@ module.exports = {
           DEFAULT: '#3B82F6',
           glow: 'rgba(59,130,246,0.15)',
         },
+        // Playoff Fantasy's color: Pantone 151 C orange (#FF8200) at 500.
+        fantasy: {
+          50: '#FFF4E5',
+          100: '#FFE6C7',
+          200: '#FFCC8F',
+          300: '#FFB057',
+          400: '#FF9A2E',
+          500: '#FF8200',
+          600: '#DB6F00',
+          700: '#B35A00',
+          800: '#8A4600',
+          900: '#5C2F00',
+          950: '#3A1D00',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
@@ -39,6 +53,8 @@ module.exports = {
         'check-in': 'checkIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
         // Bowl Home's "finish your picks" button: a gold ring that swells and fades.
         'bowl-nudge': 'bowlNudge 1.8s ease-out infinite',
+        // Playoff Fantasy's "you're on the clock": the same ring, in its orange.
+        'fantasy-nudge': 'fantasyNudge 1.8s ease-out infinite',
       },
       keyframes: {
         shimmer: {
@@ -78,6 +94,11 @@ module.exports = {
           '0%': { boxShadow: '0 0 0 0 rgba(234, 179, 8, 0.6)' },
           '70%': { boxShadow: '0 0 0 12px rgba(234, 179, 8, 0)' },
           '100%': { boxShadow: '0 0 0 0 rgba(234, 179, 8, 0)' },
+        },
+        fantasyNudge: {
+          '0%': { boxShadow: '0 0 0 0 rgba(255, 130, 0, 0.6)' },
+          '70%': { boxShadow: '0 0 0 12px rgba(255, 130, 0, 0)' },
+          '100%': { boxShadow: '0 0 0 0 rgba(255, 130, 0, 0)' },
         },
       },
     },

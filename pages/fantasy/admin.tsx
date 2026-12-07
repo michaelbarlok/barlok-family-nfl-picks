@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { useToast } from '@/components/Toast'
 import FantasyHeader, { Loading } from '@/components/fantasy/FantasyHeader'
 import { useLeague } from '@/components/fantasy/useLeague'
+import { setPreview, usePreview } from '@/components/fantasy/preview'
 import { MemberAvatar, NflLogo, NotFound } from '@/components/fantasy/ui'
 import { totalPicks } from '@/lib/fantasy/rules'
 
 /**
  * Running the league (the site admin only): who's in, the draft order, the
- * playoff teams, the player pool, the draft itself and the stats.
+ * playoff teams, the player pool, the draft itself and the stats — and the
+ * preview with sample players. This page always shows the real league.
  */
 
 interface Person { id: string; name: string; email: string | null; avatar_url: string | null }
@@ -30,7 +33,7 @@ interface AdminView {
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never'
 
 export default function FantasyAdmin() {
-  const { league, state, reload } = useLeague()
+  const { league, state, reload } = useLeague({ real: true })
   const { token } = useBowlAuth()
   const toast = useToast()
   const [view, setView] = useState<AdminView | null>(null)
@@ -73,6 +76,7 @@ export default function FantasyAdmin() {
         {!view ? <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="skeleton h-32 rounded-2xl" />)}</div> : (
           <>
             <Status view={view} />
+            <SamplePlayers season={view.season} />
             <Members view={view} me={league.me} busy={busy} act={act} />
             <Order view={view} busy={busy} act={act} />
             <Teams view={view} busy={busy} act={act} />
@@ -98,7 +102,7 @@ export default function FantasyAdmin() {
 type Act = (action: string, body?: Record<string, unknown>, done?: (v: AdminView) => string | null) => Promise<void>
 const card = 'glass-card rounded-2xl p-4'
 const btn = 'press h-9 px-4 rounded-xl text-sm font-semibold transition disabled:opacity-50'
-const primary = `${btn} bg-gradient-to-b from-indigo-500 to-indigo-700 text-white hover:brightness-110`
+const primary = `${btn} bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 hover:brightness-110`
 const quiet = `${btn} bg-white/[0.06] text-zinc-200 hover:bg-white/[0.1]`
 
 function Status({ view }: { view: AdminView }) {
@@ -115,6 +119,42 @@ function Status({ view }: { view: AdminView }) {
       <ol className="mt-2 flex flex-wrap gap-1.5">
         {steps.map(s => <li key={s.label} className={`text-[11px] font-semibold px-2 py-1 rounded-full border ${s.done ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-white/[0.08] text-zinc-400'}`}>{s.done ? '✓ ' : ''}{s.label}</li>)}
       </ol>
+    </section>
+  )
+}
+
+function SamplePlayers({ season }: { season: number }) {
+  const router = useRouter()
+  const preview = usePreview()
+  const last = `${season - 1}–${String(season).slice(-2)}`
+  if (preview.stage) {
+    return (
+      <section aria-label="Preview with sample players" className="rounded-2xl p-4 space-y-3 border bg-fantasy-500/[0.06] border-fantasy-500/25">
+        <div>
+          <p className="text-sm font-semibold text-white">Sample players are on</p>
+          <p className="text-xs text-zinc-400 mt-1">
+            Every team is filled with players from the {last} playoffs, with their real stats and points, so you can see Home, Draft and Teams.
+            Only you see it; everyone else still sees the real league, and nothing is saved. This page always shows the real league.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => router.push('/fantasy')} className={primary}>See the preview</button>
+          <button type="button" onClick={() => setPreview({ stage: null, mine: [] })} className={quiet}>Remove sample players</button>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section aria-label="Preview with sample players" className={`${card} space-y-3`}>
+      <div>
+        <h2 className="text-sm font-bold text-white">Preview with sample players</h2>
+        <p className="text-xs text-zinc-400 mt-1">
+          Fill every team with players from the {last} playoffs, with their real stats and points, to see how Home, Draft and Teams look —
+          mid-draft (try the draft yourself), mid-playoffs with a game live, and after the Super Bowl.
+          Only you see it, nothing is saved, and the real league isn&apos;t touched.
+        </p>
+      </div>
+      <button type="button" onClick={() => { setPreview({ stage: 'playoffs', mine: [] }); router.push('/fantasy') }} className={primary}>Fill sample players</button>
     </section>
   )
 }
@@ -136,7 +176,7 @@ function Members({ view, me, busy, act }: { view: AdminView; me: string; busy: s
           <li key={p.id}>
             <label className="flex items-center gap-2.5 py-2 cursor-pointer">
               <input type="checkbox" checked={picked.has(p.id)} disabled={locked || p.id === me}
-                onChange={e => { const s = new Set(picked); if (e.target.checked) s.add(p.id); else s.delete(p.id); setPicked(s) }} className="accent-indigo-500 w-4 h-4" />
+                onChange={e => { const s = new Set(picked); if (e.target.checked) s.add(p.id); else s.delete(p.id); setPicked(s) }} className="accent-fantasy-500 w-4 h-4" />
               <MemberAvatar name={p.name} url={p.avatar_url} size={26} />
               <span className="min-w-0"><span className="block text-sm text-white truncate">{p.name}{p.id === me ? ' (you)' : ''}</span><span className="block text-[11px] text-zinc-500 truncate">{p.email}</span></span>
             </label>
@@ -166,7 +206,7 @@ function Order({ view, busy, act }: { view: AdminView; busy: string; act: Act })
           if (!m) return null
           return (
             <li key={id} className="flex items-center gap-2.5 rounded-lg bg-white/[0.03] px-2.5 py-1.5" data-order={id}>
-              <span className="w-5 text-right text-sm font-bold text-indigo-300 tabular-nums">{i + 1}</span>
+              <span className="w-5 text-right text-sm font-bold text-fantasy-300 tabular-nums">{i + 1}</span>
               <MemberAvatar name={m.name} url={m.avatar_url} size={24} />
               <span className="flex-1 text-sm text-white truncate">{m.name}</span>
               {!locked && <>
@@ -208,7 +248,7 @@ function Teams({ view, busy, act }: { view: AdminView; busy: string; act: Act })
           return (
             <button key={t.abbr} type="button" disabled={locked} aria-pressed={on} title={t.name}
               onClick={() => { const s = new Set(chosen); if (on) s.delete(t.abbr); else s.add(t.abbr); setChosen(s) }}
-              className={`flex flex-col items-center gap-0.5 rounded-lg border py-1.5 text-[10px] font-bold transition ${on ? 'border-indigo-400/60 bg-indigo-500/15 text-white' : 'border-white/[0.06] text-zinc-500 opacity-60 hover:opacity-100'}`}>
+              className={`flex flex-col items-center gap-0.5 rounded-lg border py-1.5 text-[10px] font-bold transition ${on ? 'border-fantasy-400/60 bg-fantasy-500/15 text-white' : 'border-white/[0.06] text-zinc-500 opacity-60 hover:opacity-100'}`}>
               <NflLogo team={t.abbr} size={22} />{t.abbr}
             </button>
           )

@@ -188,7 +188,7 @@ function Rules() {
               ].map(([k, v]) => <li key={k} className="flex justify-between gap-3"><span className="text-zinc-400">{k}</span><span className="font-semibold text-white tabular-nums">{v}</span></li>)}
             </ul>
           </div>
-          <p className="text-[12px] text-zinc-500">Stats come from ESPN&apos;s box scores, live during games, and are re-checked afterwards for the NFL&apos;s stat corrections.</p>
+          <p className="text-[12px] text-zinc-500">Stats come from Sleeper, live during games (every 10 seconds while you&apos;re watching), and are re-checked afterwards for the NFL&apos;s stat corrections.</p>
         </div>
       )}
     </section>

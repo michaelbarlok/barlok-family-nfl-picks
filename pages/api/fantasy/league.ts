@@ -4,14 +4,14 @@ import { FANTASY_MIGRATION_HINT, fantasyGate, isMissingFantasyTables, loadMember
 import { loadPicks, onClock } from '@/lib/fantasy/draft'
 import { buildTeams, type GameRow, type PoolRow, type StatRow } from '@/lib/fantasy/league'
 import { liveSync } from '@/lib/fantasy/sync'
-import { espnFetch } from '@/lib/fantasy/espn'
+import { webFetch } from '@/lib/fantasy/http'
 import { totalPicks } from '@/lib/fantasy/rules'
 
 /**
  * GET /api/fantasy/league — the whole league for a member: who's in, the
  * draft so far and who's on the clock, the standings with every player's
  * points, the playoff games and any stat corrections. While a game is on,
- * reading it also refreshes the live points (at most every 45 seconds).
+ * reading it also refreshes the live points (at most every 10 seconds).
  *
  * Members and the admin only; anyone else gets "Not found".
  */
@@ -28,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (me) await supabase.from('fantasy_members').upsert({ season: season.season, player_id: caller.userId }, { onConflict: 'season,player_id', ignoreDuplicates: true })
     }
     if (season.status === 'drafted') {
-      try { await liveSync(supabase, season.season, espnFetch) } catch (err) { console.error('fantasy live sync:', err) }
+      try { await liveSync(supabase, season.season, webFetch) } catch (err) { console.error('fantasy live sync:', err) }
     }
 
     const [members, picks, { data: gameRows }, { data: statRows }, { data: corr }, { data: synced }] = await Promise.all([

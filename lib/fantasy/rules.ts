@@ -126,5 +126,3 @@ export type Round = 'wildcard' | 'divisional' | 'conference' | 'superbowl'
 export const ROUND_ORDER: Round[] = ['wildcard', 'divisional', 'conference', 'superbowl']
 export const ROUND_LABEL: Record<Round, string> = { wildcard: 'Wild Card', divisional: 'Divisional', conference: 'Conference', superbowl: 'Super Bowl' }
 export const ROUND_SHORT: Record<Round, string> = { wildcard: 'WC', divisional: 'DIV', conference: 'CONF', superbowl: 'SB' }
-/** ESPN's postseason week for each round (week 4 is the Pro Bowl). */
-export const ROUND_WEEK: Record<Round, number> = { wildcard: 1, divisional: 2, conference: 3, superbowl: 5 }

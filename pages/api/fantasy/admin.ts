@@ -22,7 +22,7 @@ import { webFetch } from '@/lib/fantasy/http'
  *     pool              → build / refresh the pool: rosters from ESPN, ranks from Sleeper
  *     start             → start the draft; the first pick hears they're up
  *     reset             → back to setup, every pick cleared
- *     sync { sweep? }   → read the playoff games and stats from Sleeper now
+ *     sync { sweep? }   → read the playoff games and stats from ESPN now
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'POST' && !isValidOrigin(req)) return res.status(403).json({ error: 'Invalid origin' })

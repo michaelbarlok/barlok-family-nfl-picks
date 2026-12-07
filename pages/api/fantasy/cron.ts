@@ -6,7 +6,7 @@ import { webFetch } from '@/lib/fantasy/http'
 
 /**
  * Cron — every 10 minutes. Keeps Playoff Fantasy's points official once the
- * draft is done: the playoff games and every player's stats from Sleeper, with
+ * draft is done: the playoff games and every player's line from ESPN, with
  * finished games read again for three days (stat corrections) — and every
  * finished game once a day, at 15:00 UTC, until a week after the Super Bowl.
  * Then the season is marked complete and this stops.

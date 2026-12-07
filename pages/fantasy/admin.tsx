@@ -228,10 +228,10 @@ function Pool({ view, busy, act }: { view: AdminView; busy: string; act: Act }) 
           ? <>{view.pool.players} players ({view.pool.ranked} ranked by Sleeper) from {view.playoffTeams.length} teams · built {when(view.poolBuiltAt)}</>
           : 'Not built yet.'}
       </p>
-      <p className="text-[11px] text-zinc-500 mt-1">Every QB, RB, WR and TE on the playoff teams&apos; ESPN rosters — injured players too, tagged — ranked by Sleeper&apos;s season-long fantasy rank. Anyone Sleeper doesn&apos;t know is left out, since his points couldn&apos;t be scored. Build it again any time before or during the draft to refresh rosters, ranks and injuries.</p>
+      <p className="text-[11px] text-zinc-500 mt-1">Every QB, RB, WR and TE on the playoff teams&apos; ESPN rosters — injured players too, tagged — ranked by Sleeper&apos;s season-long fantasy rank. Build it again any time before or during the draft to refresh rosters, ranks and injuries.</p>
       {(view.status === 'setup' || view.status === 'drafting') && (
         <button type="button" disabled={!view.playoffTeams.length || !!busy}
-          onClick={() => act('pool', {}, v => { const r = v.result as { players: number; ranked: number; leftOut: string[] } | null; return r ? `Pool: ${r.players} players, ${r.ranked} ranked${r.leftOut.length ? ` · left out (not on Sleeper): ${r.leftOut.join(', ')}` : ''}` : null })}
+          onClick={() => act('pool', {}, v => { const r = v.result as { players: number; ranked: number } | null; return r ? `Pool: ${r.players} players, ${r.ranked} ranked` : null })}
           className={`${primary} mt-3`}>{busy === 'pool' ? 'Building… (about 20 seconds)' : view.pool.players ? 'Refresh the pool' : 'Build the pool'}</button>
       )}
     </section>
@@ -267,7 +267,7 @@ function Stats({ view, busy, act }: { view: AdminView; busy: string; act: Act })
   return (
     <section className={card} aria-label="Stats">
       <h2 className="text-sm font-bold text-white">Stats</h2>
-      <p className="text-xs text-zinc-400 mt-1">Last read from Sleeper: {when(view.statsSyncedAt)}. Once the draft is done this runs on its own: every 10 seconds while someone&apos;s watching a game, every 10 minutes otherwise, and finished games are re-checked for stat corrections.</p>
+      <p className="text-xs text-zinc-400 mt-1">Last read from ESPN: {when(view.statsSyncedAt)}. Once the draft is done this runs on its own: every 10 seconds while someone&apos;s watching a game, every 10 minutes otherwise, and finished games are re-checked for stat corrections.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={!!busy} onClick={() => act('sync', {}, v => { const r = v.result as { games: number; read: string[]; corrections: number } | null; return r ? `${r.games} playoff games · ${r.read.length} box scores read${r.corrections ? ` · ${r.corrections} corrections` : ''}` : null })} className={quiet}>{busy === 'sync' ? 'Reading…' : 'Read stats now'}</button>
         <button type="button" disabled={!!busy} onClick={() => act('sync', { sweep: true }, v => { const r = v.result as { read: string[]; corrections: number } | null; return r ? `Re-checked ${r.read.length} games${r.corrections ? ` · ${r.corrections} corrections` : ' · no changes'}` : null })} className={quiet}>Re-check every game</button>

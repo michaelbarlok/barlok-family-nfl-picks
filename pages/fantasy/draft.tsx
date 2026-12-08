@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { useToast } from '@/components/Toast'
 import FantasyHeader, { Loading } from '@/components/fantasy/FantasyHeader'
@@ -9,17 +9,24 @@ import { POSITIONS, ROUNDS, SLOTS, assignSlots, ptsText, whyNot, type Pos } from
 import type { FPick, League, PoolPlayer } from '@/components/fantasy/types'
 
 /**
- * The draft: the big board (a column per manager, a row per round, snaking),
- * who's on the clock, your roster so far, and every player still available —
- * by position or team, ranked by Sleeper's season-long rankings. The board
- * moves on its own as people pick.
+ * The draft, on one screen — portrait or landscape, nothing to scroll: who's
+ * on the clock, and the big board (a column per manager, a row per round,
+ * snaking) filling the screen. The players are in a panel pinned to the
+ * bottom: tap it open to browse every player still available (by position
+ * or team, ranked by Sleeper's season-long rankings — the list scrolls
+ * inside the panel) or your team so far; tap again to put it away. It opens
+ * on its own when it's your pick. The board moves on its own as people pick.
  */
 
 type Sort = 'rank' | 'position' | 'team'
+type Tab = 'players' | 'team'
 const pickLabel = (pickNo: number, n: number) => `${Math.ceil(pickNo / n)}.${String(((pickNo - 1) % n) + 1).padStart(2, '0')}`
 
 // The pool as last read, so coming back to Draft shows it straight away (read again behind the scenes).
 let keptPool: { key: string; players: PoolPlayer[] } | null = null
+
+/** The closed panel's height (its grab handle and tabs) — `clear-panel` keeps the board above it. */
+const BAR = 'h-14 [@media(max-height:560px)]:h-11'
 
 export default function FantasyDraft() {
   const { league, state, error, reload } = useLeague()
@@ -29,6 +36,7 @@ export default function FantasyDraft() {
   const query = preview.stage ? previewQuery({ stage: preview.stage, mine: [] }) : ''
   const poolKey = `${account?.id ?? ''}${query}`
   const [pool, setPool] = useState<PoolPlayer[] | null>(() => (keptPool?.key === poolKey ? keptPool.players : null))
+  const [sheet, setSheet] = useState<Tab | null>(null)
 
   useEffect(() => {
     if (state !== 'ok') return
@@ -46,20 +54,22 @@ export default function FantasyDraft() {
     return () => { off = true }
   }, [state, token, query, poolKey])
 
+  // Your pick: the players open on their own — once per pick, so closing them sticks.
+  const myTurn = !!league && league.onClock?.member_id === league.me
+  const clockPick = league?.onClock?.pick_no
+  useEffect(() => { if (myTurn) setSheet(s => s ?? 'players') }, [myTurn, clockPick])
+
   if (state === 'notfound') return <NotFound />
   if (!league) return state === 'error' ? <div className="min-h-screen bg-zinc-950 p-6 text-sm text-red-400">{error}</div> : <Loading />
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-16">
-      <FantasyHeader league={league} title="Draft" />
-      <main className="max-w-5xl mx-auto px-4 py-5 space-y-4 animate-fade-in">
-        <OnClock league={league} />
+    <div className="fit-screen flex flex-col overflow-hidden bg-zinc-950">
+      <FantasyHeader league={league} title="Draft" fit />
+      <OnClock league={league} onPick={() => setSheet('players')} />
+      <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-1.5 sm:px-3 pt-1.5 clear-panel animate-fade-in">
         <Board league={league} />
-        {league.status === 'drafting' && <MyRoster league={league} />}
-        {league.status !== 'setup' || league.isAdmin
-          ? <Available league={league} pool={pool} onPicked={reload} />
-          : null}
       </main>
+      <Panel tab={sheet} setTab={setSheet} league={league} pool={pool} onPicked={reload} />
     </div>
   )
 }
@@ -69,115 +79,177 @@ function memberName(league: League, id: string | undefined) {
   return m ? firstName(m.name) : ''
 }
 
-function OnClock({ league }: { league: League }) {
-  const order = league.members.filter(m => m.draft_slot !== null)
+/* ── who's on the clock: one line ──────────────────────────────────── */
+
+function OnClock({ league, onPick }: { league: League; onPick: () => void }) {
+  const order = league.members.filter(m => m.draft_slot !== null).sort((a, b) => a.draft_slot! - b.draft_slot!)
+  const wrap = 'shrink-0 w-full max-w-6xl mx-auto px-1.5 sm:px-3 pt-1.5'
+  const quiet = 'rounded-xl bg-white/[0.04] border border-white/[0.07] px-3 py-1.5 text-[11px] text-zinc-400 truncate'
   if (league.status === 'setup') {
     return (
-      <section className="glass-card rounded-2xl p-4">
-        <p className="text-sm font-bold text-white">The draft hasn&apos;t started</p>
-        <p className="text-xs text-zinc-400 mt-1">
+      <div className={wrap}>
+        <p className={quiet}>
+          <strong className="text-zinc-200">The draft hasn&apos;t started.</strong>{' '}
           {order.length === league.members.length && order.length
-            ? <>The order: {order.map((m, i) => <span key={m.player_id}>{i ? ', ' : ''}<strong className="text-zinc-200">{m.draft_slot}. {firstName(m.name)}</strong></span>)}. It snakes — the order flips every round.</>
-            : 'Michael is setting the order. It snakes — the order flips every round.'}
+            ? <>The order: {order.map(m => `${m.draft_slot}. ${firstName(m.name)}`).join(', ')} — it snakes.</>
+            : 'Michael is setting the order. It snakes: the order flips every round.'}
         </p>
-      </section>
+      </div>
     )
   }
   if (!league.onClock) {
     return (
-      <section className="glass-card rounded-2xl p-4">
-        <p className="text-sm font-bold text-white">✓ The draft is done</p>
-        <p className="text-xs text-zinc-400 mt-1">Every roster is set. Points start with the Wild Card round — see Home and Teams.</p>
-      </section>
+      <div className={wrap}>
+        <p className={quiet}><strong className="text-zinc-200">✓ The draft is done.</strong> Every roster is set — points start with the Wild Card round.</p>
+      </div>
     )
   }
-  const mine = league.onClock.member_id === league.me
+  const c = league.onClock
   const n = order.length
-  return (
-    <section data-on-clock={league.onClock.member_id}
-      className={`rounded-2xl p-4 border ${mine ? 'bg-gradient-to-br from-fantasy-400 to-fantasy-600 text-zinc-950 border-fantasy-300 motion-safe:animate-fantasy-nudge' : 'glass-card border-white/[0.08]'}`}>
-      <div className="flex items-center gap-3">
-        {!mine && (() => { const m = league.members.find(x => x.player_id === league.onClock!.member_id); return m ? <MemberAvatar name={m.name} url={m.avatar_url} size={36} /> : null })()}
-        <div className="min-w-0">
-          <p className={`text-[11px] font-semibold uppercase tracking-wider ${mine ? 'text-zinc-900/70' : 'text-zinc-500'}`}>
-            Round {league.onClock.round} · pick {pickLabel(league.onClock.pick_no, n)} · {league.onClock.pick_no} of {league.totalPicks}
-          </p>
-          <p className={`text-lg font-extrabold leading-tight ${mine ? '' : 'text-white'}`}>
-            {mine ? "You're on the clock!" : `${memberName(league, league.onClock.member_id)} is picking…`}
-          </p>
-          {mine && <p className="text-xs font-semibold text-zinc-900/75 mt-0.5">Pick from the list below — one player per NFL team.</p>}
-        </div>
+  const where = `Round ${c.round} · pick ${pickLabel(c.pick_no, n)} · ${c.pick_no} of ${league.totalPicks}`
+  if (c.member_id === league.me) {
+    return (
+      <div className={wrap}>
+        <button type="button" onClick={onPick} data-on-clock={c.member_id}
+          className="w-full flex items-center gap-2 rounded-xl px-3 py-1.5 text-left bg-gradient-to-r from-fantasy-400 to-fantasy-600 text-zinc-950 motion-safe:animate-fantasy-nudge">
+          <span className="text-sm font-extrabold shrink-0">You&apos;re on the clock!</span>
+          <span className="text-[11px] font-semibold text-zinc-900/75 truncate">{where}</span>
+          <span className="ml-auto shrink-0 rounded-lg bg-zinc-950/15 px-2 py-0.5 text-[11px] font-bold">Pick a player</span>
+        </button>
       </div>
-    </section>
+    )
+  }
+  const who = league.members.find(m => m.player_id === c.member_id)
+  return (
+    <div className={wrap}>
+      <div data-on-clock={c.member_id} className="flex items-center gap-2 rounded-xl px-3 py-1.5 bg-white/[0.04] border border-white/[0.08]">
+        {who && <MemberAvatar name={who.name} url={who.avatar_url} size={20} />}
+        <span className="text-sm font-bold text-white truncate">{memberName(league, c.member_id)} is picking…</span>
+        <span className="ml-auto shrink-0 text-[11px] text-zinc-400">{where}</span>
+      </div>
+    </div>
   )
 }
 
-/* ── the big board ─────────────────────────────────────────────────── */
+/* ── the big board: exactly the space it's given ──────────────────── */
 
 function Board({ league }: { league: League }) {
   const order = league.members.filter(m => m.draft_slot !== null).sort((a, b) => a.draft_slot! - b.draft_slot!)
-  if (!order.length) return null
+  if (!order.length) {
+    return <div className="h-full flex items-center justify-center px-6 text-center text-sm text-zinc-500">The board fills in once Michael sets the draft order.</div>
+  }
   const n = order.length
   const byPick = new Map(league.picks.map(p => [p.pick_no, p]))
   return (
-    <section aria-label="Draft board" role="region" className="-mx-4 px-4 overflow-x-auto pb-1">
-      <table className="border-separate border-spacing-1 w-full min-w-[640px] table-fixed">
-        <thead>
-          <tr>
-            <th className="w-8" />
-            {order.map(m => (
-              <th key={m.player_id} scope="col" className={`text-left font-normal align-bottom ${m.player_id === league.me ? 'text-fantasy-200' : 'text-zinc-300'}`}>
-                <span className="flex items-center gap-1.5 px-1 pb-1 min-w-0">
-                  <MemberAvatar name={m.name} url={m.avatar_url} size={22} />
-                  <span className="text-xs font-semibold truncate">{firstName(m.name)}</span>
-                </span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: ROUNDS }, (_, r) => r + 1).map(round => (
-            <tr key={round}>
-              <th scope="row" className="text-[10px] font-semibold text-zinc-500 text-center">
-                <span className="block">R{round}</span>
-                <span aria-hidden="true" className="block text-zinc-600">{round % 2 ? '→' : '←'}</span>
-              </th>
-              {order.map((m, col) => {
-                const inRound = round % 2 ? col + 1 : n - col
-                const pickNo = (round - 1) * n + inRound
-                return <BoardCell key={m.player_id} pickNo={pickNo} n={n} pick={byPick.get(pickNo)} live={league.onClock?.pick_no === pickNo} mine={m.player_id === league.me} />
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section aria-label="Draft board" className="h-full grid gap-[3px]"
+      style={{ gridTemplateColumns: `1.25rem repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `auto repeat(${ROUNDS}, minmax(0, 1fr))` }}>
+      <span aria-hidden="true" />
+      {order.map(m => (
+        <div key={m.player_id} className={`flex items-center gap-1 min-w-0 px-0.5 pb-0.5 ${m.player_id === league.me ? 'text-fantasy-200' : 'text-zinc-300'}`}>
+          <MemberAvatar name={m.name} url={m.avatar_url} size={18} />
+          <span className="text-[11px] font-semibold truncate">{firstName(m.name)}</span>
+        </div>
+      ))}
+      {Array.from({ length: ROUNDS }, (_, r) => r + 1).map(round => (
+        <Fragment key={round}>
+          <span className="flex flex-col items-center justify-center text-[9px] font-semibold leading-tight text-zinc-500">
+            <span>R{round}</span>
+            <span aria-hidden="true" className="text-zinc-600 [@media(max-height:560px)]:hidden">{round % 2 ? '→' : '←'}</span>
+          </span>
+          {order.map((m, col) => {
+            const pickNo = (round - 1) * n + (round % 2 ? col + 1 : n - col)
+            return <BoardCell key={m.player_id} round={round} pickNo={pickNo} n={n} pick={byPick.get(pickNo)} who={firstName(m.name)}
+              live={league.onClock?.pick_no === pickNo} mine={m.player_id === league.me} />
+          })}
+        </Fragment>
+      ))}
     </section>
   )
 }
 
-function BoardCell({ pickNo, n, pick, live, mine }: { pickNo: number; n: number; pick?: FPick; live: boolean; mine: boolean }) {
+// Text that grows with the screen's height (the rows do), within limits.
+const SMALL = 'text-[clamp(8px,1.25vh,10px)]'
+
+function BoardCell({ round, pickNo, n, pick, who, live, mine }: { round: number; pickNo: number; n: number; pick?: FPick; who: string; live: boolean; mine: boolean }) {
   const p = pick?.player
+  const label = pickLabel(pickNo, n)
+  const box = 'min-w-0 min-h-0 overflow-hidden rounded-md border px-1 py-0.5 flex flex-col justify-center'
   if (p) {
-    const last = p.name.split(' ').slice(1).join(' ') || p.name
+    const words = p.name.split(' ')
+    const last = words.slice(1).join(' ') || p.name
     return (
-      <td className={`h-14 rounded-lg border px-1.5 py-1 align-top ${POS_TONE[p.position].card}`} data-pick={pickNo}>
-        <span className="block text-[9px] text-zinc-400 tabular-nums">{pickLabel(pickNo, n)}</span>
-        <span className="block text-[12px] font-bold text-white leading-tight truncate" title={p.name}>{last}</span>
-        <span className="flex items-center gap-1 text-[10px] text-zinc-300 leading-tight">
-          <span className={`font-bold ${POS_TONE[p.position].text}`}>{p.position}</span>{p.team}
+      <div data-pick={pickNo} data-round={round} title={`${label} · ${p.name} · ${p.position} ${p.team}`} aria-label={`Pick ${label}, ${who}: ${p.name}, ${p.position}, ${p.team}`}
+        className={`${box} gap-px ${POS_TONE[p.position].card}`}>
+        <span className={`flex items-center gap-1 min-w-0 leading-none text-zinc-300 ${SMALL} [@media(max-height:560px)]:hidden`}>
+          <span className={`font-bold ${POS_TONE[p.position].text}`}>{p.position}</span>
+          <span className="truncate">{p.team}</span>
+          <span className="ml-auto text-zinc-500 tabular-nums max-[460px]:hidden">{label}</span>
         </span>
-      </td>
+        {/* Tall enough (a phone upright): the first name too. */}
+        <span className={`block truncate leading-tight text-zinc-300 ${SMALL} [@media(max-height:700px)]:hidden`}>{words.length > 1 ? words[0] : ''}</span>
+        {/* Little height (a phone on its side): one line — position, then the name. */}
+        <span className="block truncate font-bold leading-tight text-white text-[clamp(9px,1.7vh,14px)]">
+          <span className={`hidden [@media(max-height:560px)]:inline mr-1 font-bold ${POS_TONE[p.position].text}`}>{p.position}</span>{last}
+        </span>
+      </div>
     )
   }
   return (
-    <td className={`h-14 rounded-lg border px-1.5 py-1 align-top ${live ? 'border-fantasy-400 bg-fantasy-500/10 motion-safe:animate-pulse' : `border-dashed ${mine ? 'border-fantasy-400/25' : 'border-white/[0.07]'}`}`} data-pick={pickNo} data-live={live || undefined}>
-      <span className="block text-[9px] text-zinc-500 tabular-nums">{pickLabel(pickNo, n)}</span>
-      {live && <span className="block text-[10px] font-bold text-fantasy-300 mt-1">On the clock</span>}
-    </td>
+    <div data-pick={pickNo} data-round={round} data-live={live || undefined} aria-label={`Pick ${label}, ${who}${live ? ': on the clock' : ''}`}
+      className={`${box} ${live ? 'border-fantasy-400 bg-fantasy-500/10 motion-safe:animate-pulse' : `border-dashed ${mine ? 'border-fantasy-400/25 bg-fantasy-500/[0.03]' : 'border-white/[0.07]'}`}`}>
+      <span className={`tabular-nums leading-none text-zinc-500 ${SMALL}`}>{label}</span>
+      {live && <span className="block truncate font-bold leading-tight text-fantasy-300 text-[clamp(8px,1.4vh,11px)]">On the clock</span>}
+    </div>
   )
 }
 
-/* ── your roster ───────────────────────────────────────────────────── */
+/* ── the panel pinned to the bottom ────────────────────────────────── */
+
+function Panel({ tab, setTab, league, pool, onPicked }: { tab: Tab | null; setTab: (t: Tab | null) => void; league: League; pool: PoolPlayer[] | null; onPicked: () => void }) {
+  const open = tab !== null
+  const member = league.members.some(m => m.player_id === league.me)
+  const mine = rosterOf(league, league.me).length
+  const taken = new Set(league.picks.map(p => p.player?.espn_id))
+  const left = pool ? pool.filter(p => !taken.has(p.espn_id)).length : null
+  const toggle = (t: Tab) => setTab(open && tab === t ? null : t)
+  const tabCls = (on: boolean) => `h-9 px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition ${on ? 'bg-fantasy-500/20 text-fantasy-100 ring-1 ring-fantasy-400/40' : 'text-zinc-300 hover:text-white hover:bg-white/[0.05]'}`
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center pointer-events-none">
+      <section aria-label="Players and your team" data-panel={open ? 'open' : 'closed'}
+        className={`pointer-events-auto w-full max-w-3xl flex flex-col rounded-t-2xl border border-b-0 border-white/[0.1] bg-zinc-900 shadow-[0_-16px_40px_rgba(0,0,0,0.6)] safe-bottom ${open ? 'h-[64dvh] [@media(max-height:560px)]:h-[calc(100dvh-3rem)]' : ''}`}>
+        <div className={`shrink-0 ${BAR}`}>
+          <button type="button" onClick={() => setTab(open ? null : 'players')} aria-label={open ? 'Put the players away' : 'Show the players'} aria-expanded={open}
+            className="w-full h-3.5 flex items-center justify-center [@media(max-height:560px)]:h-1.5">
+            <span aria-hidden="true" className="w-10 h-1 rounded-full bg-white/25" />
+          </button>
+          <div role="tablist" aria-label="Players or your team" className="flex items-center gap-1 px-2 [@media(max-height:560px)]:[&>button]:h-8">
+            <button type="button" role="tab" aria-selected={open && tab === 'players'} onClick={() => toggle('players')} className={tabCls(open && tab === 'players')}>
+              Players{left !== null && <span className="ml-1.5 text-[11px] font-medium text-zinc-500">{left}</span>}
+            </button>
+            {member && (
+              <button type="button" role="tab" aria-selected={open && tab === 'team'} onClick={() => toggle('team')} className={tabCls(open && tab === 'team')}>
+                Your team<span className="ml-1.5 text-[11px] font-medium text-zinc-500">{mine}/{ROUNDS}</span>
+              </button>
+            )}
+            <button type="button" onClick={() => setTab(open ? null : 'players')} aria-label={open ? 'Close' : 'Open'}
+              className="ml-auto w-9 h-9 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06]">
+              <svg aria-hidden="true" viewBox="0 0 20 20" className={`w-4 h-4 transition-transform ${open ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8l5 5 5-5" /></svg>
+            </button>
+          </div>
+        </div>
+        {open && (
+          <div className="flex-1 min-h-0 flex flex-col border-t border-white/[0.06]">
+            {tab === 'team'
+              ? <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3"><MyRoster league={league} /></div>
+              : <Available league={league} pool={pool} onPicked={onPicked} />}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/* ── your team ─────────────────────────────────────────────────────── */
 
 function rosterOf(league: League, memberId: string) {
   return league.picks.filter(p => p.member_id === memberId && p.player).map(p => p.player!)
@@ -185,10 +257,9 @@ function rosterOf(league: League, memberId: string) {
 
 function MyRoster({ league }: { league: League }) {
   const mine = rosterOf(league, league.me)
-  if (!league.members.some(m => m.player_id === league.me)) return null
   const slots = assignSlots(mine)
   return (
-    <section className="glass-card rounded-2xl p-4" aria-label="Your roster">
+    <section aria-label="Your roster">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-bold text-white">Your roster</h2>
         <span className="text-[11px] text-zinc-500">{mine.length} of {ROUNDS}</span>
@@ -214,7 +285,7 @@ function MyRoster({ league }: { league: League }) {
   )
 }
 
-/* ── available players ─────────────────────────────────────────────── */
+/* ── available players: filters on top, the list scrolls ──────────── */
 
 function Available({ league, pool, onPicked }: { league: League; pool: PoolPlayer[] | null; onPicked: () => void }) {
   const { token } = useBowlAuth()
@@ -226,6 +297,7 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
   const [showTaken, setShowTaken] = useState(false)
   const [confirm, setConfirm] = useState<PoolPlayer | null>(null)
   const [busy, setBusy] = useState(false)
+  const scroller = useRef<HTMLDivElement>(null)
 
   const taken = useMemo(() => new Map(league.picks.map(p => [p.player?.espn_id, p])), [league.picks])
   const n = league.members.filter(m => m.draft_slot !== null).length || league.members.length
@@ -248,7 +320,8 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
   }, [pool, pos, team, q, sort, showTaken, taken])
 
   const [shown, setShown] = useState(60)
-  useEffect(() => setShown(60), [pos, team, q, sort, showTaken])
+  // A new filter: back to the top of the list.
+  useEffect(() => { setShown(60); scroller.current?.scrollTo({ top: 0 }) }, [pos, team, q, sort, showTaken])
 
   const draft = async (p: PoolPlayer) => {
     if (!clock) return
@@ -281,91 +354,92 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
   }
 
   return (
-    <section className="glass-card rounded-2xl p-4" aria-label="Available players">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-white">{showTaken ? 'All players' : 'Available players'}</h2>
-        <span className="text-[11px] text-zinc-500">Ranked by Sleeper&apos;s season-long fantasy rank</span>
-      </div>
-
-      <div className="mt-3 space-y-2">
-        <div role="tablist" aria-label="Position" className="grid grid-cols-5 gap-1">
+    <section className="flex-1 min-h-0 flex flex-col" aria-label="Available players">
+      <div className="shrink-0 px-3 pt-2.5 pb-2 flex flex-wrap items-center gap-1.5 border-b border-white/[0.05]">
+        <div role="tablist" aria-label="Position" className="grid grid-cols-5 gap-1 w-full sm:w-auto sm:flex">
           {(['ALL', ...POSITIONS] as const).map(p => (
             <button key={p} type="button" role="tab" aria-selected={pos === p} onClick={() => setPos(p)}
-              className={`h-8 rounded-lg text-xs font-bold transition ${pos === p ? (p === 'ALL' ? 'bg-fantasy-500/20 text-fantasy-100 ring-1 ring-fantasy-400/40' : `${POS_TONE[p].chip} border`) : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'}`}>
+              className={`h-8 sm:w-11 rounded-lg text-xs font-bold transition ${pos === p ? (p === 'ALL' ? 'bg-fantasy-500/20 text-fantasy-100 ring-1 ring-fantasy-400/40' : `${POS_TONE[p].chip} border`) : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'}`}>
               {p === 'ALL' ? 'All' : p}
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search players" aria-label="Search players"
-            className="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-fantasy-500/40" />
-          <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team"
-            className="h-9 px-2 rounded-lg bg-zinc-900 border border-white/[0.08] text-sm text-zinc-200">
-            <option value="ALL">All teams</option>
-            {teams.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select value={sort} onChange={e => setSort(e.target.value as Sort)} aria-label="Sort by"
-            className="h-9 px-2 rounded-lg bg-zinc-900 border border-white/[0.08] text-sm text-zinc-200">
-            <option value="rank">Sort: Rank</option>
-            <option value="position">Sort: Position</option>
-            <option value="team">Sort: Team</option>
-          </select>
-          <label className="h-9 flex items-center gap-1.5 text-xs text-zinc-400 select-none">
-            <input type="checkbox" checked={showTaken} onChange={e => setShowTaken(e.target.checked)} className="accent-fantasy-500" />Show drafted
-          </label>
-        </div>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search players" aria-label="Search players"
+          className="flex-1 min-w-[120px] h-8 px-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[16px] sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-fantasy-500/40" />
+        <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team"
+          className="h-8 px-1.5 rounded-lg bg-zinc-900 border border-white/[0.08] text-xs text-zinc-200">
+          <option value="ALL">All teams</option>
+          {teams.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <select value={sort} onChange={e => setSort(e.target.value as Sort)} aria-label="Sort by"
+          className="h-8 px-1.5 rounded-lg bg-zinc-900 border border-white/[0.08] text-xs text-zinc-200">
+          <option value="rank">Rank</option>
+          <option value="position">Position</option>
+          <option value="team">Team</option>
+        </select>
+        <label className="h-8 flex items-center gap-1 text-[11px] text-zinc-400 select-none">
+          <input type="checkbox" checked={showTaken} onChange={e => setShowTaken(e.target.checked)} className="accent-fantasy-500" />Drafted
+        </label>
       </div>
 
-      {!pool ? (
-        <div className="mt-3 space-y-1.5">{[0, 1, 2, 3].map(i => <div key={i} className="skeleton h-12 rounded-xl" />)}</div>
-      ) : !pool.length ? (
-        <p className="mt-4 text-sm text-zinc-500 text-center py-6">The player pool isn&apos;t built yet.{league.isAdmin ? ' Build it from Admin.' : ''}</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-white/[0.05]">
-          {list.slice(0, shown).map(p => {
-            const t = taken.get(p.espn_id)
-            const why = !t && clock ? whyNot(clockRoster, p) : null
-            return (
-              <li key={p.espn_id} data-player={p.espn_id} className={`flex items-center gap-2.5 py-2 ${t ? 'opacity-45' : ''}`}>
-                <span className="w-8 text-right text-[11px] font-semibold text-zinc-500 tabular-nums shrink-0">{p.rank ?? '—'}</span>
-                <Headshot url={p.headshot} name={p.name} size={34} />
-                <div className="flex-1 min-w-0">
-                  <p className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-sm font-semibold text-white truncate">{p.name}</span>
-                    <InjuryTag injury={p.injury} />
-                  </p>
-                  <p className="flex items-center gap-1.5 text-[11px] text-zinc-400 min-w-0">
-                    <PosChip pos={p.position} rank={p.pos_rank} small />
-                    <NflLogo team={p.team} size={14} /><span>{p.team}</span>
-                    {p.season_pts !== null && <span className="truncate">· {ptsText(p.season_pts)} pts{p.games ? ` · ${ptsText(p.season_pts / p.games)}/g` : ''}</span>}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  {t ? (
-                    <span className="text-[10px] text-zinc-400">{memberName(league, t.member_id)} · {pickLabel(t.pick_no, n)}</span>
-                  ) : canPick ? (
-                    why ? <span className="block max-w-[110px] text-[10px] leading-tight text-zinc-500">{why}</span>
-                      : <button type="button" onClick={() => setConfirm(p)} disabled={busy}
-                          className="press h-8 px-3 rounded-lg bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 text-xs font-bold hover:brightness-110 disabled:opacity-50">
-                          Draft
-                        </button>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {pool && list.length > shown && (
-        <button type="button" onClick={() => setShown(s => s + 100)} className="mt-2 w-full h-9 rounded-lg bg-white/[0.04] text-xs font-semibold text-zinc-300 hover:bg-white/[0.08]">
-          Show more ({list.length - shown} more)
-        </button>
-      )}
-      {pool && !list.length && <p className="mt-4 text-sm text-zinc-500 text-center py-4">Nobody matches.</p>}
+      <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3">
+        {!pool ? (
+          <div className="mt-3 space-y-1.5">{[0, 1, 2, 3].map(i => <div key={i} className="skeleton h-12 rounded-xl" />)}</div>
+        ) : !pool.length ? (
+          <p className="mt-4 text-sm text-zinc-500 text-center py-6">The player pool isn&apos;t built yet.{league.isAdmin ? ' Build it from Admin.' : ''}</p>
+        ) : (
+          <>
+            <p className="pt-2 text-[10px] text-zinc-500">{showTaken ? 'All players' : 'Still available'} · ranked by Sleeper&apos;s season-long fantasy rank</p>
+            <ul className="divide-y divide-white/[0.05]">
+              {list.slice(0, shown).map(p => {
+                const t = taken.get(p.espn_id)
+                const why = !t && clock ? whyNot(clockRoster, p) : null
+                return (
+                  <li key={p.espn_id} data-player={p.espn_id} className={`flex items-center gap-2.5 py-2 ${t ? 'opacity-45' : ''}`}>
+                    <span className="w-7 text-right text-[11px] font-semibold text-zinc-500 tabular-nums shrink-0">{p.rank ?? '—'}</span>
+                    <Headshot url={p.headshot} name={p.name} size={34} />
+                    <div className="flex-1 min-w-0">
+                      <p className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-semibold text-white truncate">{p.name}</span>
+                        <InjuryTag injury={p.injury} />
+                      </p>
+                      <p className="flex items-center gap-1.5 text-[11px] text-zinc-400 min-w-0">
+                        <PosChip pos={p.position} rank={p.pos_rank} small />
+                        <NflLogo team={p.team} size={14} /><span>{p.team}</span>
+                        {p.season_pts !== null && <span className="truncate">· {ptsText(p.season_pts)} pts{p.games ? ` · ${ptsText(p.season_pts / p.games)}/g` : ''}</span>}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {t ? (
+                        <span className="text-[10px] text-zinc-400">{memberName(league, t.member_id)} · {pickLabel(t.pick_no, n)}</span>
+                      ) : canPick ? (
+                        why ? <span className="block max-w-[110px] text-[10px] leading-tight text-zinc-500">{why}</span>
+                          : <button type="button" onClick={() => setConfirm(p)} disabled={busy}
+                              className="press h-8 px-3 rounded-lg bg-gradient-to-b from-fantasy-400 to-fantasy-600 text-zinc-950 text-xs font-bold hover:brightness-110 disabled:opacity-50">
+                              Draft
+                            </button>
+                      ) : null}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            {list.length > shown && (
+              <button type="button" onClick={() => setShown(s => s + 100)} className="mt-2 w-full h-9 rounded-lg bg-white/[0.04] text-xs font-semibold text-zinc-300 hover:bg-white/[0.08]">
+                Show more ({list.length - shown} more)
+              </button>
+            )}
+            {!list.length && <p className="mt-4 text-sm text-zinc-500 text-center py-4">Nobody matches.</p>}
+          </>
+        )}
+      </div>
 
+      {/* Fixed to the screen, in the middle. (It used to sit in a card with a
+          blur behind it, which pins "fixed" to the card instead — so it showed
+          up at the bottom of the long list. The panel has no blur on purpose.) */}
       {confirm && clock && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Confirm pick" onClick={() => !busy && setConfirm(null)}>
-          <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-white/[0.1] p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Confirm pick" onClick={() => !busy && setConfirm(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-white/[0.1] p-5 shadow-2xl animate-fade-in" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3">
               <Headshot url={confirm.headshot} name={confirm.name} size={48} />
               <div className="min-w-0">
@@ -388,4 +462,3 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
     </section>
   )
 }
-

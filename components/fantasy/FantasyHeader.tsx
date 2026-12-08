@@ -15,7 +15,11 @@ import type { League } from '@/components/fantasy/types'
  * NFL for members who play that too) and the page tabs. Only rendered once
  * the server has said you're a member.
  */
-export default function FantasyHeader({ league, title }: { league: League; title: string }) {
+/**
+ * `fit`: for a page that fills exactly one screen (Draft) — the header never
+ * squeezes, and the preview bar is a single line.
+ */
+export default function FantasyHeader({ league, title, fit = false }: { league: League; title: string; fit?: boolean }) {
   const router = useRouter()
   const { player, nflProfile } = useBowlAuth()
   const me = league.members.find(m => m.player_id === league.me)
@@ -28,20 +32,21 @@ export default function FantasyHeader({ league, title }: { league: League; title
   return (
     <>
       <Head><title>{`${title} · ${FANTASY_NAME}`}</title></Head>
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-zinc-950/85 backdrop-blur-xl safe-top">
+      <header className={`sticky top-0 z-30 border-b border-white/[0.06] bg-zinc-950/85 backdrop-blur-xl safe-top ${fit ? 'shrink-0' : ''}`}>
         <div className="max-w-5xl mx-auto px-4">
-          <div className="flex items-center justify-between gap-2 py-3">
-            <Link href="/fantasy" className="flex items-center gap-2.5 min-w-0">
+          {/* A phone on its side has little height: the header becomes one line —
+              the icon, the page tabs, the app switch and your photo. */}
+          <div className="flex flex-wrap items-center gap-x-2 pt-3 pb-2 [@media(max-height:560px)]:py-1.5 [@media(max-height:560px)]:flex-nowrap">
+            <Link href="/fantasy" className="order-1 flex items-center gap-2.5 min-w-0" aria-label={FANTASY_NAME}>
               <span aria-hidden="true" className="w-8 h-8 rounded-xl bg-gradient-to-br from-fantasy-400 to-fantasy-700 flex items-center justify-center text-base shadow-lg shadow-fantasy-900/40 shrink-0">🏈</span>
-              <span className="min-w-0">
+              <span className="min-w-0 [@media(max-height:560px)]:hidden">
                 <span className="block font-semibold text-white text-sm leading-tight truncate">{FANTASY_NAME}</span>
                 <span className="block text-[11px] text-zinc-500 truncate">{fantasySeasonLabel(league.season)}</span>
               </span>
             </Link>
-            <LeagueSwitch current="fantasy" nfl={!!nflProfile} bowls={!!player} fantasy className="ml-auto" />
-            {me && <You name={me.name} url={player ? player.avatar_url : me.avatar_url} />}
-          </div>
-          <nav aria-label={FANTASY_NAME} className="flex items-center gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
+            <LeagueSwitch current="fantasy" nfl={!!nflProfile} bowls={!!player} fantasy className="order-2 ml-auto [@media(max-height:560px)]:order-3" />
+            {me && <span className="order-3 shrink-0 [@media(max-height:560px)]:order-4"><You name={me.name} url={player ? player.avatar_url : me.avatar_url} /></span>}
+          <nav aria-label={FANTASY_NAME} className="order-4 basis-full mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar [@media(max-height:560px)]:order-2 [@media(max-height:560px)]:basis-auto [@media(max-height:560px)]:mt-0 [@media(max-height:560px)]:min-w-0">
             {tabs.map(t => {
               const on = t.href === '/fantasy' ? router.pathname === '/fantasy' : router.pathname.startsWith(t.href)
               return (
@@ -55,9 +60,10 @@ export default function FantasyHeader({ league, title }: { league: League; title
               )
             })}
           </nav>
+          </div>
         </div>
       </header>
-      <PreviewBar league={league} />
+      <PreviewBar league={league} compact={fit} />
     </>
   )
 }

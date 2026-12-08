@@ -18,6 +18,23 @@ body {
    underneath the status bar and the home indicator. That only looks right if
    every fixed/sticky chrome element pads itself back out of those areas. A
    missing .safe-top is why the header sat behind the iPhone clock. */
+/* Exactly the screen's height (the visible part, on phones with a URL bar). */
+.fit-screen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Playoff Fantasy's draft: room at the bottom for the closed player panel
+   (shorter on a phone on its side), so the board stops above it. */
+.clear-panel {
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px) + 0.375rem);
+}
+@media (max-height: 560px) {
+  .clear-panel {
+    padding-bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px) + 0.25rem);
+  }
+}
+
 @supports (padding: env(safe-area-inset-bottom)) {
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);

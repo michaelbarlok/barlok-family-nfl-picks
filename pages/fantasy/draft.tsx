@@ -18,13 +18,17 @@ import type { FPick, League, PoolPlayer } from '@/components/fantasy/types'
 type Sort = 'rank' | 'position' | 'team'
 const pickLabel = (pickNo: number, n: number) => `${Math.ceil(pickNo / n)}.${String(((pickNo - 1) % n) + 1).padStart(2, '0')}`
 
+// The pool as last read, so coming back to Draft shows it straight away (read again behind the scenes).
+let keptPool: { key: string; players: PoolPlayer[] } | null = null
+
 export default function FantasyDraft() {
   const { league, state, error, reload } = useLeague()
-  const { token } = useBowlAuth()
-  const [pool, setPool] = useState<PoolPlayer[] | null>(null)
+  const { token, account } = useBowlAuth()
   // The preview's pool is its own (who's drafted comes from the league either way).
   const preview = usePreview()
   const query = preview.stage ? previewQuery({ stage: preview.stage, mine: [] }) : ''
+  const poolKey = `${account?.id ?? ''}${query}`
+  const [pool, setPool] = useState<PoolPlayer[] | null>(() => (keptPool?.key === poolKey ? keptPool.players : null))
 
   useEffect(() => {
     if (state !== 'ok') return
@@ -32,11 +36,15 @@ export default function FantasyDraft() {
     ;(async () => {
       try {
         const res = await fetch(`/api/fantasy/players${query}`, { headers: { Authorization: `Bearer ${await token()}` } })
-        if (res.ok && !off) setPool((await res.json()).players)
+        if (res.ok && !off) {
+          const players = (await res.json()).players
+          keptPool = { key: poolKey, players }
+          setPool(players)
+        }
       } catch { /* the board still shows */ }
     })()
     return () => { off = true }
-  }, [state, token, query])
+  }, [state, token, query, poolKey])
 
   if (state === 'notfound') return <NotFound />
   if (!league) return state === 'error' ? <div className="min-h-screen bg-zinc-950 p-6 text-sm text-red-400">{error}</div> : <Loading />

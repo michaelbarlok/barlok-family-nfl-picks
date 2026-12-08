@@ -32,17 +32,22 @@ interface AdminView {
 
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never'
 
+// Admin as last read, so coming back to it shows it straight away (read again behind the scenes).
+let keptView: { who: string; view: AdminView } | null = null
+
 export default function FantasyAdmin() {
   const { league, state, reload } = useLeague({ real: true })
-  const { token } = useBowlAuth()
+  const { token, account } = useBowlAuth()
   const toast = useToast()
-  const [view, setView] = useState<AdminView | null>(null)
+  const who = account?.id ?? ''
+  const [view, setViewState] = useState<AdminView | null>(() => (keptView?.who === who ? keptView.view : null))
+  const setView = useCallback((v: AdminView) => { keptView = { who, view: v }; setViewState(v) }, [who])
   const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
     const res = await fetch('/api/fantasy/admin', { headers: { Authorization: `Bearer ${await token()}` } })
     if (res.ok) setView(await res.json())
-  }, [token])
+  }, [token, setView])
   useEffect(() => { if (league?.isAdmin) load() }, [league?.isAdmin, load])
 
   const act = async (action: string, body: Record<string, unknown> = {}, done?: (v: AdminView) => string | null) => {

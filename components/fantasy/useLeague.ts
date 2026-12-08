@@ -15,13 +15,22 @@ import type { League } from '@/components/fantasy/types'
  * While the admin's preview is on, it's the preview league (the server only
  * gives it to the admin) — unless `real`, for Admin, which always runs the
  * real one. The preview doesn't change on its own, so it isn't re-read.
+ *
+ * Every page has its own copy of this hook, so the last league read is kept
+ * here between pages: the next tab draws straight away with it (header and
+ * all) and reads the league again behind the scenes — instead of a blank
+ * screen until the read comes back, which looked like a full reload.
  */
+const kept = new Map<string, League>()
+
 export function useLeague({ real = false }: { real?: boolean } = {}) {
   const { loading: authLoading, account, token } = useBowlAuth()
   const preview = usePreview()
   const query = real ? '' : previewQuery(preview)
-  const [league, setLeague] = useState<League | null>(null)
-  const [state, setState] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading')
+  // Whose league, and which: never one person's on another's screen.
+  const key = account ? `${account.id}${query}` : ''
+  const [league, setLeague] = useState<League | null>(() => (key && kept.get(key)) || null)
+  const [state, setState] = useState<'loading' | 'ok' | 'notfound' | 'error'>(() => (key && kept.has(key) ? 'ok' : 'loading'))
   const [error, setError] = useState('')
   const busy = useRef(false)
   const latest = useRef(0)
@@ -34,10 +43,11 @@ export function useLeague({ real = false }: { real?: boolean } = {}) {
     try {
       const res = await fetch(`/api/fantasy/league${query}`, { headers: { Authorization: `Bearer ${await token()}` } })
       if (id !== latest.current) return
-      if (res.status === 404) { setState('notfound'); return }
+      if (res.status === 404) { kept.clear(); setState('notfound'); return }
       const json = await res.json()
       if (id !== latest.current) return
       if (!res.ok) throw new Error(json.error ?? 'Could not load the league')
+      if (key) kept.set(key, json)
       setLeague(json)
       setState('ok')
       setError('')
@@ -48,12 +58,18 @@ export function useLeague({ real = false }: { real?: boolean } = {}) {
     } finally {
       if (id === latest.current) busy.current = false
     }
-  }, [token, query])
+  }, [token, query, key])
   const load = useCallback(() => read(false), [read])
+
+  // Switching to (or out of) the preview: what's kept for it, if anything, right away.
+  useEffect(() => {
+    const had = key ? kept.get(key) : undefined
+    if (had) { setLeague(had); setState('ok') }
+  }, [key])
 
   useEffect(() => {
     if (authLoading) return
-    if (!account) { setState('notfound'); return }
+    if (!account) { kept.clear(); setState('notfound'); return }
     load()
   }, [authLoading, account, load])
 

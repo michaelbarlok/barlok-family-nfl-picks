@@ -26,9 +26,12 @@ export function bowlEmailFrame(bodyHtml: string, footer = ''): string {
       </div>`
 }
 
-/** The line at the bottom of the admin's email (a test says so instead). */
-export function announceFooter(fromName: string, test = false): string {
-  return test ? 'A test — only you got this one.' : `Sent by ${esc(fromName)} to everyone in the Bowl Pick&#39;em.`
+export type AnnounceScope = 'everyone' | 'some' | 'test'
+
+/** The line at the bottom of the admin's email: to everyone, to a few (just who sent it), or a test. */
+export function announceFooter(fromName: string, scope: AnnounceScope = 'everyone'): string {
+  if (scope === 'test') return 'A test — only you got this one.'
+  return scope === 'some' ? `Sent by ${esc(fromName)}.` : `Sent by ${esc(fromName)} to everyone in the Bowl Pick&#39;em.`
 }
 
 /** "Sat, Dec 20, 12:00 PM ET" — an email isn't in the reader's time zone, so say which. */

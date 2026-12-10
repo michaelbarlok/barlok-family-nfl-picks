@@ -441,6 +441,13 @@ export default function BowlAdmin() {
                     Resend
                   </button>
                 )}
+                {/* The Email tab's email, to just them — someone added after it went out. */}
+                {p.email && !p.is_managed && (
+                  <Link href={`/bowls/admin/email?to=${encodeURIComponent(p.id)}`} aria-label={`Email ${p.name}`}
+                    className="text-xs font-medium text-yellow-400 hover:text-yellow-300 transition">
+                    Email
+                  </Link>
+                )}
                 <button onClick={() => act(p, 'remove')} disabled={busy === p.id}
                   className="text-xs text-zinc-500 hover:text-red-400 disabled:opacity-50 transition">
                   Remove

@@ -5,6 +5,7 @@ import { getAdminClient } from '@/lib/supabaseAdmin'
 import { getAuthUser } from '@/lib/apiAuth'
 import { ADMIN_EMAIL, APP_URL } from '@/lib/constants'
 import { BOWL_NAME } from '@/lib/bowls/constants'
+import { bowlEmailFrame } from '@/lib/bowls/announceTemplate'
 
 /*
  * Server helpers for the Bowl Pick'em's API routes (/api/bowls/*).
@@ -62,15 +63,26 @@ export async function sendBowlEmail(to: string, subject: string, bodyHtml: strin
     from: `${BOWL_NAME} <${gmailAddress}>`,
     to,
     subject,
-    html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #14181f;">
-        <p style="font-size: 28px; margin: 0 0 8px;">🏆</p>
-        ${bodyHtml}
-        <p style="font-size: 12px; color: #8a93a0; margin: 24px 0 0; border-top: 1px solid #e0e3e9; padding-top: 16px;">
-          ${BOWL_NAME}
-        </p>
-      </div>`,
+    html: bowlEmailFrame(bodyHtml),
   })
+}
+
+/**
+ * For sending a batch as a person (the admin's email to everyone): one
+ * Gmail connection pool for the lot, the sender shown by `fromName`, and
+ * replies going to `replyTo`. Close it when done.
+ */
+export function bowlMailer(fromName: string, replyTo: string) {
+  const gmailAddress = process.env.GMAIL_ADDRESS
+  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD
+  if (!gmailAddress || !gmailAppPassword) throw new Error('Gmail credentials not configured — cannot send email.')
+  const transporter = nodemailer.createTransport({ service: 'gmail', pool: true, maxConnections: 3, auth: { user: gmailAddress, pass: gmailAppPassword } })
+  const name = fromName.replace(/["<>\r\n]/g, '').trim() || BOWL_NAME
+  return {
+    send: (to: string, subject: string, html: string) =>
+      transporter.sendMail({ from: `"${name}" <${gmailAddress}>`, replyTo, to, subject, html }).then(() => undefined),
+    close: () => { (transporter as { close?: () => void }).close?.() },
+  }
 }
 
 /** A big call-to-action button in a bowl email. */

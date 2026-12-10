@@ -558,11 +558,29 @@ function byDay(games: BowlGame[]): { day: string; games: BowlGame[] }[] {
   return out
 }
 
+const ROUND_NAME: Record<string, string> = { first: 'First round', quarter: 'Quarterfinal', semi: 'Semifinal', title: 'National title' }
 function best5Context(game: BowlGame, teamId: string, games: BowlGame[]): string | null {
   const again = games.some(g => g.id !== game.id && g.phase && !g.removed && (g.away?.id === teamId || g.home?.id === teamId))
   if (!game.playoff_round && !again) return null
-  const name = game.name.includes(' · ') ? game.name.split(' · ').pop()! : game.name
-  return name.replace(/^CFP\s+/, '')
+  const name = (game.name.includes(' · ') ? game.name.split(' · ').pop()! : game.name).replace(/^CFP\s+/, '')
+  // A playoff game: its round, and its bowl if it has one ("Quarterfinal · Rose Bowl").
+  if (game.playoff_round) {
+    const round = ROUND_NAME[game.playoff_round] ?? name
+    return /bowl/i.test(name) ? `${round} · ${name}` : round
+  }
+  return name
+}
+
+/**
+ * The tag under a Best 5 slot, so the same team starred in two games never
+ * looks like one: a playoff game's round (R1, QF, SF, Title), or — for a
+ * team on the pick'em twice outside the playoff — the game's day.
+ */
+const ROUND_TAG: Record<string, string> = { first: 'R1', quarter: 'QF', semi: 'SF', title: 'Title' }
+function best5Tag(game: BowlGame, teamId: string, games: BowlGame[]): string | null {
+  if (game.playoff_round) return ROUND_TAG[game.playoff_round] ?? null
+  if (!best5Context(game, teamId, games) || !game.kickoff_time) return null
+  return new Date(game.kickoff_time).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })
 }
 
 /**
@@ -602,6 +620,7 @@ function Best5Bar({ games, byId, picks, best5, needed, warn, onOpen, onHelp }: {
           const won = decided && team && g.winner_team_id === team.id
           const label = team ? `${team.name}${context ? ` (${context})` : ''}` : g.name
           const short = team ? (team.abbr || team.name.split(' ')[0]) : '★'
+          const tag = team ? best5Tag(g, team.id, games) : null
           return (
             <li key={g.id} className="min-w-0">
               <button type="button" onClick={() => onOpen(g.id)} title={`${label} — ${g.name}`}
@@ -609,8 +628,13 @@ function Best5Bar({ games, byId, picks, best5, needed, warn, onOpen, onHelp }: {
                 className={`press w-full h-7 rounded-lg border flex items-center justify-center gap-[3px] px-0.5 transition-colors ${decided
                   ? won ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-50' : 'bg-red-500/10 border-red-500/40 text-zinc-400'
                   : 'bg-yellow-500/20 border-yellow-500/60 text-yellow-50'}`}>
-                {team && <span className="max-[359px]:hidden shrink-0"><TeamLogo team={team} size={13} /></span>}
-                <span className={`truncate text-[10px] font-bold uppercase tracking-tight ${decided && !won ? 'line-through' : ''}`}>{short}</span>
+                <span className="flex flex-col items-center min-w-0 leading-none">
+                  <span className="flex items-center gap-[3px] min-w-0 max-w-full">
+                    {team && <span className="max-[359px]:hidden shrink-0"><TeamLogo team={team} size={tag ? 11 : 13} /></span>}
+                    <span className={`truncate text-[10px] font-bold uppercase tracking-tight ${decided && !won ? 'line-through' : ''}`}>{short}</span>
+                  </span>
+                  {tag && <span data-best5-tag className="mt-px text-[8px] font-bold tracking-tight opacity-75">{tag}</span>}
+                </span>
               </button>
             </li>
           )

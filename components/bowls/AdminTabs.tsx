@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 
-/** Players | Games — the two bowl admin pages. */
+/** Players | Games | Email — the bowl admin pages. */
 export default function AdminTabs() {
   const router = useRouter()
   const tabs = [
     { href: '/bowls/admin', label: 'Players' },
     { href: '/bowls/admin/sheet', label: 'Games' },
+    { href: '/bowls/admin/email', label: 'Email' },
   ]
   return (
     <div role="tablist" aria-label="Bowl admin" className="inline-flex p-0.5 rounded-full bg-white/[0.05] border border-white/[0.08]">

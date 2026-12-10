@@ -163,11 +163,11 @@ export default function SheetBuilder() {
     <div className="min-h-screen bg-zinc-950 pb-16">
       <BowlHeader subtitle="Admin · Games" />
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-4 animate-fade-in">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="sr-only">Bowl admin</h1>
           <AdminTabs />
           {data && (
-            <span className="text-[11px] font-semibold text-yellow-300 bg-yellow-500/10 border border-yellow-500/20 px-2.5 py-1 rounded-full">
+            <span className="whitespace-nowrap text-[11px] font-semibold text-yellow-300 bg-yellow-500/10 border border-yellow-500/20 px-2.5 py-1 rounded-full">
               {bowlSeasonLabel(data.season)} · {data.status === 'setup' ? 'Setting up' : data.status === 'open' ? 'Picks open' : data.status === 'locked' ? 'Locked' : 'Complete'}
             </span>
           )}

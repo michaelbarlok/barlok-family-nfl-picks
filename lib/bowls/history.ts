@@ -1,6 +1,8 @@
 /*
  * The Bowl Pick'em's champions, before the app: from the trophy's plates
- * (Barlok Family/Friends College Bowl Pick'em), plus last season's.
+ * (Barlok Family/Friends College Bowl Pick'em), plus last season's. Names
+ * as engraved, except that one person engraved two ways is one name here
+ * (Grandpa, "GPA" in 2022), so his titles count together.
  *
  * `season` is the year a bowl season starts, the way the app counts them:
  * 2024 is the 2024–25 bowls. The trophy's plates are engraved with the year
@@ -36,7 +38,7 @@ export const PAST_CHAMPIONS: Champion[] = [
   { season: 2018, name: 'Riin', points: 38.5 },
   { season: 2019, name: 'Nikki', points: 42 },
   { season: 2020, name: 'AP', points: 30.5 },
-  { season: 2021, name: 'GPA', points: 37 },
+  { season: 2021, name: 'Grandpa', points: 37 }, // engraved "GPA"
   { season: 2022, name: 'Nikki', points: 44.5 },
   { season: 2023, name: 'Tommy', points: 42.5 },
   { season: 2024, name: 'Nikki', points: 48.5 },

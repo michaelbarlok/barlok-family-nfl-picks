@@ -85,19 +85,27 @@ type Target = Person & { prog: Progress }
 
 export interface ReminderResult { kind: ReminderKind; players: number; emails: number; pushes: number; failed: number }
 
+/** Who a reminder would go to: the players it's about, and the people who'd get it. */
+interface ReminderPlan {
+  lockAt: string
+  targets: Target[]
+  recipients: { person: Person; own: Target | null; kids: Target[] }[]
+}
+
 /**
- * Send one reminder now. `open` goes to everyone in the season; every other
- * kind only to players whose picks aren't complete. A managed player's goes
- * to the people who make their picks.
+ * The players a reminder is about — everyone in the season for `open`, else
+ * those whose picks aren't complete; just `only` of them if given — and who
+ * hears: each player, or for a managed player the people who make their
+ * picks (in one message with their own, if they're due one too).
  */
-export async function sendReminders(supabase: Db, kind: ReminderKind, origin: string): Promise<ReminderResult> {
+async function planReminders(supabase: Db, kind: ReminderKind, only?: string[]): Promise<ReminderPlan | null> {
   const loaded = await loadSeason(supabase)
   const lockAt = loaded?.state.lockAt
-  if (!loaded || !lockAt) return { kind, players: 0, emails: 0, pushes: 0, failed: 0 }
+  if (!loaded || !lockAt) return null
   const { state, games } = loaded
   const { data: entries } = await supabase.from('bowl_entries').select('player_id').eq('season', state.season)
   const ids = ((entries ?? []) as { player_id: string }[]).map(e => e.player_id)
-  if (!ids.length) return { kind, players: 0, emails: 0, pushes: 0, failed: 0 }
+  if (!ids.length) return { lockAt, targets: [], recipients: [] }
   const [pl, pk, ex] = await Promise.all([
     supabase.from('bowl_players').select('id, name, email, email_reminders').in('id', ids),
     supabase.from('bowl_picks').select('player_id, game_id, team_id').eq('season', state.season),
@@ -113,6 +121,7 @@ export async function sendReminders(supabase: Db, kind: ReminderKind, origin: st
   const targets = ((players ?? []) as Person[])
     .map(p => ({ ...p, prog: progress(games, pickMap.get(p.id) ?? {}, extraMap.get(p.id)?.best5, extraMap.get(p.id)?.title_total) }))
     .filter(p => kind === 'open' || !p.prog.complete)
+    .filter(p => !only || only.includes(p.id))
 
   // A managed player has no email or phone: the people who make their picks
   // hear about them instead — in the same message as their own, if they're
@@ -130,6 +139,52 @@ export async function sendReminders(supabase: Db, kind: ReminderKind, origin: st
   const recipients = Array.from(new Set([...targets.map(t => t.id), ...Array.from(kidsOf.keys())]))
     .map(id => ({ person: people.get(id), own: own.get(id) ?? null, kids: kidsOf.get(id) ?? [] }))
     .filter((r): r is { person: Person; own: Target | null; kids: Target[] } => !!r.person)
+  return { lockAt, targets, recipients }
+}
+
+export interface ReminderAudience {
+  id: string
+  name: string
+  progress: string
+  picked: number
+  total: number
+  /** Managed: who gets it for them. */
+  via: string[]
+  /** An email would reach them (theirs, or a manager's), reminder emails on. */
+  email: boolean
+  /** Devices with pick-reminder notifications on (theirs, or their managers'). */
+  devices: number
+}
+
+/** The admin's view before sending a reminder by hand: who isn't done, and how each can be reached. */
+export async function reminderAudience(supabase: Db): Promise<ReminderAudience[]> {
+  const plan = await planReminders(supabase, 'nudge')
+  if (!plan) return []
+  const devices = await devicesFor(supabase, 'reminders', plan.recipients.map(r => r.person.id))
+  return plan.targets.map(t => {
+    const reachedBy = plan.recipients.filter(r => r.own?.id === t.id || r.kids.some(k => k.id === t.id))
+    const managers = reachedBy.filter(r => r.own?.id !== t.id)
+    return {
+      id: t.id, name: t.name, progress: progressLine(t.prog), picked: t.prog.picked, total: t.prog.total,
+      via: managers.map(r => r.person.name),
+      email: reachedBy.some(r => !!r.person.email && r.person.email_reminders !== false),
+      devices: devices.filter(d => reachedBy.some(r => r.person.id === d.player_id)).length,
+    }
+  })
+}
+
+/**
+ * Send one reminder now. `open` goes to everyone in the season; every other
+ * kind only to players whose picks aren't complete. A managed player's goes
+ * to the people who make their picks. By hand, the admin can send just one
+ * way (`email` / `push` false) or to just some of them (`only`).
+ */
+export async function sendReminders(supabase: Db, kind: ReminderKind, origin: string, opts: { email?: boolean; push?: boolean; only?: string[] } = {}): Promise<ReminderResult> {
+  const plan = await planReminders(supabase, kind, opts.only)
+  if (!plan || !plan.targets.length) return { kind, players: 0, emails: 0, pushes: 0, failed: 0 }
+  const { lockAt, targets, recipients } = plan
+  const byEmail = opts.email !== false
+  const byPush = opts.push !== false
 
   const due = etText(lockAt)
   const w = wording(kind, due)
@@ -137,7 +192,7 @@ export async function sendReminders(supabase: Db, kind: ReminderKind, origin: st
   const kidLink = (k: Target) => `/bowls/picks?for=${encodeURIComponent(k.id)}`
   let emails = 0, failed = 0
   for (const { person: p, own: mine, kids } of recipients) {
-    if (!p.email || p.email_reminders === false) continue
+    if (!byEmail || !p.email || p.email_reminders === false) continue
     const first = firstOf(p.name)
     const kidNames = nameList(kids.map(k => firstOf(k.name)))
     const heading = kind === 'open' ? 'Bowl picks are open'
@@ -168,7 +223,7 @@ export async function sendReminders(supabase: Db, kind: ReminderKind, origin: st
     }
   }
 
-  const devices = await devicesFor(supabase, 'reminders', recipients.map(r => r.person.id))
+  const devices = byPush ? await devicesFor(supabase, 'reminders', recipients.map(r => r.person.id)) : []
   let pushes = 0
   // One send per person so each push can say how far along they are.
   for (const { person, own: mine, kids } of recipients) {

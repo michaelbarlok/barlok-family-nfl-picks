@@ -11,7 +11,7 @@ import { countdown, lockText } from '@/lib/bowls/format'
 import { LeaderboardCard } from '@/components/bowls/LeaderboardCard'
 import TodaysGames from '@/components/bowls/TodaysGames'
 import { useBowlLive } from '@/lib/bowls/useBowlLive'
-import { useBoard } from '@/components/bowls/board'
+import { firstName, useBoard } from '@/components/bowls/board'
 
 interface Season { season: number; status: 'setup' | 'open' | 'locked' | 'complete' }
 interface RosterPlayer { id: string; name: string; avatar_url: string | null }
@@ -260,7 +260,7 @@ export default function BowlHome() {
                       )}
                     </span>
                     <span className={`text-[10px] mt-1 truncate w-full text-center ${p.id === player?.id ? 'text-yellow-400 font-semibold' : 'text-zinc-400'}`}>
-                      {p.name.split(' ')[0]}
+                      {firstName(p.name)}
                     </span>
                     {sheetOut && !prog?.complete && (
                       <span className="text-[9px] text-zinc-500 tabular-nums">{prog?.picked ?? 0}/{sheet!.totalGames}</span>

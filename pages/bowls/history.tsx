@@ -71,7 +71,7 @@ export default function BowlHistory() {
         )}
 
         <section aria-label="Records" className="grid grid-cols-3 gap-2">
-          {facts.repeat[0] && <Fact label="Most titles" name={facts.repeat[0].name} value={`${facts.repeat[0].titles} titles`} />}
+          {facts.mostTitles && <Fact label="Most titles" name={facts.mostTitles.names.join(' & ')} value={`${facts.mostTitles.titles} titles${facts.mostTitles.names.length > 1 ? ' each' : ''}`} />}
           {facts.mostPoints && <Fact label="Most points" name={facts.mostPoints.name} value={`${facts.mostPoints.points} · ${bowlSeasonLabel(facts.mostPoints.season)}`} />}
           {facts.bestRecord && <Fact label="Best record" name={facts.bestRecord.name} value={`${facts.bestRecord.record} · ${bowlSeasonLabel(facts.bestRecord.season)}`} />}
         </section>

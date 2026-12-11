@@ -1,8 +1,8 @@
 /*
  * The Bowl Pick'em's champions, before the app: from the trophy's plates
  * (Barlok Family/Friends College Bowl Pick'em), plus last season's. Names
- * as engraved, except that one person engraved two ways is one name here
- * (Grandpa, "GPA" in 2022), so his titles count together.
+ * as engraved, except that someone engraved two ways is one name here, so
+ * their titles count together: Grandpa ("GPA" in 2022), Ankit ("AP" in 2021).
  *
  * `season` is the year a bowl season starts, the way the app counts them:
  * 2024 is the 2024–25 bowls. The trophy's plates are engraved with the year
@@ -37,7 +37,7 @@ export const PAST_CHAMPIONS: Champion[] = [
   { season: 2017, name: 'Kevin', record: '27–13' },
   { season: 2018, name: 'Riin', points: 38.5 },
   { season: 2019, name: 'Nikki', points: 42 },
-  { season: 2020, name: 'AP', points: 30.5 },
+  { season: 2020, name: 'Ankit', points: 30.5 }, // engraved "AP"
   { season: 2021, name: 'Grandpa', points: 37 }, // engraved "GPA"
   { season: 2022, name: 'Nikki', points: 44.5 },
   { season: 2023, name: 'Tommy', points: 42.5 },
@@ -56,6 +56,8 @@ const wins = (c: Champion) => (c.record ? Number(c.record.split('–')[0]) : -1)
 export interface HistoryFacts {
   /** Everyone with more than one title, most first. */
   repeat: { name: string; titles: number; seasons: number[] }[]
+  /** Whoever has the most titles — more than one name if they're tied. */
+  mostTitles: { names: string[]; titles: number } | null
   mostPoints: Champion | null
   bestRecord: Champion | null
   /** Each champion's title number that season (1st, 2nd, 3rd…), by season. */
@@ -77,9 +79,11 @@ export function historyFacts(list: Champion[]): HistoryFacts {
     .filter(([, s]) => s.length > 1)
     .map(([key, s]) => ({ name: bySeason.find(c => c.name.trim().toLowerCase() === key)!.name, titles: s.length, seasons: s }))
     .sort((a, b) => b.titles - a.titles || b.seasons[b.seasons.length - 1] - a.seasons[a.seasons.length - 1])
+  const top = repeat[0]?.titles ?? 0
+  const mostTitles = top ? { names: repeat.filter(r => r.titles === top).map(r => r.name), titles: top } : null
   const scored = bySeason.filter(c => c.points !== undefined)
   const mostPoints = scored.length ? scored.reduce((m, c) => (c.points! >= m.points! ? c : m)) : null
   const old = bySeason.filter(c => c.record)
   const bestRecord = old.length ? old.reduce((m, c) => (wins(c) > wins(m) ? c : m)) : null
-  return { repeat, mostPoints, bestRecord, titleNo }
+  return { repeat, mostTitles, mostPoints, bestRecord, titleNo }
 }

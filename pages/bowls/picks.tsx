@@ -278,6 +278,43 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
     }
   }, [flush])
 
+  // Leaving My Picks with the Best 5 or the title-game total still to do:
+  // stop at a "before you go" sheet (in-app links), and ask the browser to
+  // confirm on close or refresh. Once they choose "Leave anyway" it lets them
+  // go for the rest of this visit. (A phone app swiped closed can't be
+  // stopped — Home's "Finish your picks" and the reminders cover that.)
+  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  const letGo = useRef(false)
+  const extrasLeft = useMemo(() => {
+    if (!data || !games.length || !editable || preview || (data.proxy && !data.managed)) return false
+    const p = progress(games, picks, best5, total === '' ? null : Number(total))
+    return p.picked > 0 && (p.best5 < p.best5Needed || (p.needsTotal && !p.hasTotal))
+  }, [data, games, picks, best5, total, editable, preview])
+  useEffect(() => {
+    if (!extrasLeft) return
+    const onClick = (e: MouseEvent) => {
+      if (letGo.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
+      const url = new URL(a.href, window.location.href)
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return
+      e.preventDefault()
+      e.stopPropagation()
+      setLeaveTo(url.pathname + url.search + url.hash)
+    }
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (letGo.current) return
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    document.addEventListener('click', onClick, true)
+    window.addEventListener('beforeunload', onUnload)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      window.removeEventListener('beforeunload', onUnload)
+    }
+  }, [extrasLeft])
+
   if (loading || !account || (!data && !error)) {
     return (
       <div className="min-h-screen bg-zinc-950">
@@ -535,6 +572,67 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
           </>
         )}
       </main>
+      {leaveTo && extrasLeft && (
+        <BeforeYouGo prog={prog} whose={asManager ? `${firstName}'s` : 'Your'} lockAt={data?.lockAt ?? null}
+          onFinish={() => {
+            setLeaveTo(null)
+            if (prog.best5 < prog.best5Needed) showBest5()
+            else focusTotal()
+          }}
+          onLeave={() => { letGo.current = true; const to = leaveTo; setLeaveTo(null); router.push(to) }} />
+      )}
+    </div>
+  )
+}
+
+/**
+ * Tapping away from My Picks with the Best 5 or the title-game total not
+ * done: what's left, "Finish now" (straight to it) or "Leave anyway".
+ */
+function BeforeYouGo({ prog, whose, lockAt, onFinish, onLeave }: {
+  prog: Progress; whose: string; lockAt: string | null; onFinish: () => void; onLeave: () => void
+}) {
+  const gamesLeft = prog.total - prog.picked
+  const starsLeft = prog.best5Needed - prog.best5
+  const needTotal = prog.needsTotal && !prog.hasTotal
+  const yours = whose === 'Your' ? 'your' : whose
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onFinish() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onFinish])
+  const item = (text: string, note: string) => (
+    <li className="flex items-start gap-3">
+      <span aria-hidden className="mt-0.5 shrink-0 w-5 h-5 rounded-full border-2 border-amber-300/70" />
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-white">{text}</span>
+        <span className="block text-[11px] text-zinc-400">{note}</span>
+      </span>
+    </li>
+  )
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm animate-fade-in" onClick={onFinish}>
+      <div role="dialog" aria-modal="true" aria-labelledby="before-you-go-title" onClick={e => e.stopPropagation()}
+        className="w-full sm:max-w-sm bg-zinc-900 border border-amber-400/40 rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-slide-up">
+        <p className="text-2xl" aria-hidden>🏁</p>
+        <h2 id="before-you-go-title" className="text-lg font-bold text-white mt-1">Before you go…</h2>
+        <p className="text-sm text-zinc-400 mt-0.5">{whose} picks aren&apos;t finished. Still to do:</p>
+        <ul className="mt-4 space-y-3">
+          {gamesLeft > 0 && item(`${gamesLeft} ${gamesLeft === 1 ? 'game' : 'games'} to pick`, `${prog.picked} of ${prog.total} picked`)}
+          {starsLeft > 0 && item(`Star ${yours} Best 5`, `${prog.best5} of ${prog.best5Needed} — tap ☆ Best 5 on ${starsLeft === 1 ? 'one more game' : `${starsLeft} more games`}. It's the first tiebreaker.`)}
+          {needTotal && item('Total points in the National Championship', "The tiebreaker — your guess at both teams' points combined")}
+        </ul>
+        {lockAt && <p className="text-[11px] text-zinc-500 mt-4">All picks are due {lockText(lockAt)}.</p>}
+        <div className="mt-4 space-y-2">
+          <button type="button" autoFocus onClick={onFinish}
+            className="press w-full rounded-xl bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950 font-semibold py-3">
+            Finish now
+          </button>
+          <button type="button" onClick={onLeave} className="w-full rounded-xl py-2.5 text-sm font-medium text-zinc-400 hover:text-white">
+            Leave anyway
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

@@ -73,6 +73,16 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
 
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  // On a phone the tabs scroll sideways: bring the page you're on into view
+  // (History, at the end, would otherwise sit off the edge).
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!nav || !on) return
+    const left = on.offsetLeft - nav.offsetLeft
+    if (left < nav.scrollLeft || left + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = left - (nav.clientWidth - on.offsetWidth) / 2
+  }, [router.pathname])
 
   useEffect(() => {
     if (!open) return
@@ -123,6 +133,7 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
     { href: '/bowls/all-picks', label: 'All Picks' },
     { href: '/bowls/standings', label: 'Standings' },
     { href: '/bowls/talk', label: 'Talk' },
+    { href: '/bowls/history', label: 'History' },
     ...(isAdmin ? [{ href: '/bowls/admin', label: 'Admin' }] : []),
   ]
   const active = (href: string) => href === '/bowls/admin' ? router.pathname.startsWith('/bowls/admin') : router.pathname === href
@@ -182,7 +193,7 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
           )}
         </div>
         {(player || isAdmin) && (
-          <nav aria-label="Bowl Pick'em" className="flex items-center gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
+          <nav ref={navRef} aria-label="Bowl Pick'em" className="flex items-center gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
             {tabs.map(t => {
               const on = active(t.href)
               return (

@@ -7,6 +7,7 @@ import { score, type Entry } from '@/lib/bowls/scoring'
 import { eliminations } from '@/lib/bowls/elimination'
 import { offSheetGames, samplePreview, sheetGames } from '@/lib/bowls/sheet'
 import { demoBoard } from '@/lib/bowls/demo'
+import { firstNameOf, withShownNames } from '@/lib/bowls/names'
 
 /**
  * GET /api/bowls/board — everyone's picks and the standings.
@@ -40,7 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const base = { season: state.season, status: state.status, lockAt: state.lockAt, pulledAt: state.pulledAt }
     if (state.status === 'setup' && caller.isAdmin && samplePreview(state.status, games)) {
       const { data: me } = await supabase.from('bowl_players').select('name, avatar_url').eq('id', caller.user.id).maybeSingle()
-      const you = { id: caller.user.id, name: (me as { name?: string } | null)?.name ?? 'You', avatar_url: (me as { avatar_url?: string | null } | null)?.avatar_url ?? null }
+      const you = { id: caller.user.id, name: firstNameOf((me as { name?: string } | null)?.name ?? 'You'), avatar_url: (me as { avatar_url?: string | null } | null)?.avatar_url ?? null }
       const demo = demoBoard(games, you)
       const board = withEliminations(demo.games, demo.entries)
       return res.status(200).json({
@@ -75,8 +76,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       raw.set(p.player_id, { ...(raw.get(p.player_id) ?? {}), [p.game_id]: p.team_id })
     }
     const extras = new Map(((extraRows ?? []) as { player_id: string; best5: string[]; title_total: number | null }[]).map(x => [x.player_id, x]))
-    const entries: Entry[] = ((players ?? []) as { id: string; name: string; avatar_url: string | null }[])
-      .filter(p => ids.includes(p.id))
+    // Others see first names only (lib/bowls/names).
+    const entries: Entry[] = withShownNames(((players ?? []) as { id: string; name: string; avatar_url: string | null }[])
+      .filter(p => ids.includes(p.id)))
       .map(p => ({
         id: p.id, name: p.name, avatar_url: p.avatar_url,
         picks: cleanPicks(games, raw.get(p.id) ?? {}).picks,

@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabaseAdmin'
 import { bowlCaller, currentBowlSeason } from '@/lib/bowls/server'
 import { devicesFor, isMissingTalkTables, pushTo, TALK_MIGRATION_HINT } from '@/lib/bowls/notify'
 import { attachmentLabel, isAllowedTalkImage, isGifUrl } from '@/lib/gifs'
+import { firstNameOf, shownNames, withShownNames } from '@/lib/bowls/names'
 
 const MAX_BODY = 4000
 const PAGE = 50
@@ -52,9 +53,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         supabase.from('bowl_players').select('id, name, avatar_url'),
         ids.length ? supabase.from('bowl_talk_mentions').select('message_id, player_id').in('message_id', ids) : Promise.resolve({ data: [] }),
         ids.length ? supabase.from('bowl_talk_reactions').select('message_id, player_id, reaction, created_at').in('message_id', ids).order('created_at') : Promise.resolve({ data: [] }),
-        parentIds.length ? supabase.from('bowl_talk_messages').select('id, author_name, body, image_url, deleted_at').in('id', parentIds) : Promise.resolve({ data: [] }),
+        parentIds.length ? supabase.from('bowl_talk_messages').select('id, player_id, author_name, body, image_url, deleted_at').in('id', parentIds) : Promise.resolve({ data: [] }),
       ])
-      const pl = new Map(((players ?? []) as { id: string; name: string; avatar_url: string | null }[]).map(p => [p.id, p]))
+      // Others see first names only (lib/bowls/names) — in the list, on reactions and on messages.
+      const pl = new Map(withShownNames((players ?? []) as { id: string; name: string; avatar_url: string | null }[]).map(p => [p.id, p]))
+      const author = (m: { player_id: string | null; author_name: string }) => (m.player_id ? pl.get(m.player_id)?.name : null) ?? firstNameOf(m.author_name)
       const mentionMap = new Map<string, string[]>()
       for (const m of (mentions ?? []) as { message_id: string; player_id: string }[]) mentionMap.set(m.message_id, [...(mentionMap.get(m.message_id) ?? []), m.player_id])
       const reactMap = new Map<string, Map<string, { id: string; name: string }[]>>()
@@ -64,7 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         reactMap.set(r.message_id, byKind)
       }
       const quotes = new Map(((parents ?? []) as Row[]).map(p => [p.id, {
-        id: p.id, author_name: p.author_name, deleted: !!p.deleted_at,
+        id: p.id, author_name: author(p), deleted: !!p.deleted_at,
         excerpt: p.deleted_at ? null : excerpt(p.body, p.image_url),
       }]))
       return res.status(200).json({
@@ -73,7 +76,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         players: Array.from(pl.values()).sort((a, b) => a.name.localeCompare(b.name)),
         hasMore: messages.length === PAGE,
         messages: messages.map(m => ({
-          id: m.id, player_id: m.player_id, author_name: m.author_name, created_at: m.created_at,
+          id: m.id, player_id: m.player_id, author_name: author(m), created_at: m.created_at,
           deleted: !!m.deleted_at,
           body: m.deleted_at ? null : m.body,
           image_url: m.deleted_at ? null : m.image_url,
@@ -135,12 +138,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const devices = (await devicesFor(supabase, 'talk')).filter(d => d.player_id !== me.id)
     const tagged = new Set(mentioned)
     const repliedTo = parent?.player_id && parent.player_id !== me.id && !tagged.has(parent.player_id) ? parent.player_id : null
+    const { data: everyone } = await supabase.from('bowl_players').select('id, name')
+    const who = shownNames((everyone ?? []) as { id: string; name: string }[]).get(me.id) ?? firstNameOf(me.name)
     const preview = text ? text.slice(0, 140) : isGifUrl(imageUrl) ? 'Sent a GIF' : 'Sent a photo'
     const base = { body: preview, url: '/bowls/talk', tag: 'bowl-talk' }
     const sent = (await Promise.all([
-      pushTo(supabase, devices.filter(d => tagged.has(d.player_id)), { ...base, title: mentionAll === true ? `🏆 ${me.name} tagged everyone` : `🏆 ${me.name} tagged you` }),
-      pushTo(supabase, devices.filter(d => d.player_id === repliedTo), { ...base, title: `🏆 ${me.name} replied to you` }),
-      pushTo(supabase, devices.filter(d => !tagged.has(d.player_id) && d.player_id !== repliedTo), { ...base, title: `🏆 Bowl Talk — ${me.name}` }),
+      pushTo(supabase, devices.filter(d => tagged.has(d.player_id)), { ...base, title: mentionAll === true ? `🏆 ${who} tagged everyone` : `🏆 ${who} tagged you` }),
+      pushTo(supabase, devices.filter(d => d.player_id === repliedTo), { ...base, title: `🏆 ${who} replied to you` }),
+      pushTo(supabase, devices.filter(d => !tagged.has(d.player_id) && d.player_id !== repliedTo), { ...base, title: `🏆 Bowl Talk — ${who}` }),
     ])).reduce((a, b) => a + b, 0)
 
     return res.status(201).json({ id: msg.id, created_at: msg.created_at, pushed: sent })

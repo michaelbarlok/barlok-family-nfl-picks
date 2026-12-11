@@ -4,6 +4,7 @@ import { getAuthUser } from '@/lib/apiAuth'
 import { isMissingSheetTables, loadSeason, SHEET_MIGRATION_HINT } from '@/lib/bowls/season'
 import { progress } from '@/lib/bowls/bracket'
 import { onSheet, samplePreview } from '@/lib/bowls/sheet'
+import { withShownNames } from '@/lib/bowls/names'
 
 /**
  * GET /api/bowls/status — where the season stands and how far along each
@@ -41,7 +42,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const extraMap = new Map(((extras ?? []) as { player_id: string; best5: string[]; title_total: number | null }[]).map(x => [x.player_id, x]))
 
     const sheet = games.filter(onSheet)
-    const list = ((players ?? []) as { id: string; name: string; avatar_url: string | null }[])
+    // Others see first names only (lib/bowls/names).
+    const list = withShownNames((players ?? []) as { id: string; name: string; avatar_url: string | null }[])
       .map(p => {
         const x = extraMap.get(p.id)
         const prog = progress(sheetOut ? games : [], pickMaps.get(p.id) ?? {}, x?.best5, x?.title_total)

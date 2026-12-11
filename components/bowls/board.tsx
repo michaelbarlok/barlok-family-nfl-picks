@@ -92,7 +92,8 @@ export function StreakBadge({ n }: { n: number }) {
 }
 
 export const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
-export const firstName = (name: string) => name.split(' ')[0]
+/** The name to show for someone. The APIs already send first names (lib/bowls/names); "Mike B." (two Mikes) stays as is. */
+export const firstName = (name: string) => (/^\S+ \S\.$/.test(name.trim()) ? name.trim() : name.trim().split(/\s+/)[0])
 
 /** "After 23 of 48 games · results as of Dec 20, 9:41 PM" */
 export function ResultsLine({ board }: { board: Board }) {

@@ -5,6 +5,7 @@ import { isMissingSheetTables, loadGames, loadSeason, SHEET_MIGRATION_HINT } fro
 import { cleanBest5, cleanPicks } from '@/lib/bowls/bracket'
 import { isDecided, score, type Entry } from '@/lib/bowls/scoring'
 import { onSheet } from '@/lib/bowls/sheet'
+import { withShownNames } from '@/lib/bowls/names'
 
 /**
  * GET /api/bowls/history — the champions of seasons played in the app (the
@@ -45,7 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         raw.set(p.player_id, { ...(raw.get(p.player_id) ?? {}), [p.game_id]: p.team_id })
       }
       const extras = new Map(((extraRows ?? []) as { player_id: string; best5: string[]; title_total: number | null }[]).map(x => [x.player_id, x]))
-      const entries: Entry[] = ((players ?? []) as { id: string; name: string; avatar_url: string | null }[]).map(p => ({
+      const entries: Entry[] = withShownNames((players ?? []) as { id: string; name: string; avatar_url: string | null }[]).map(p => ({
         id: p.id, name: p.name, avatar_url: p.avatar_url,
         picks: cleanPicks(games, raw.get(p.id) ?? {}).picks,
         best5: cleanBest5(games, extras.get(p.id)?.best5),

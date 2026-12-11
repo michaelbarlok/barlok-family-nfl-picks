@@ -37,12 +37,12 @@ function dayLabel(iso: string) {
 }
 const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** What you type after @ for each player: first name, or the full name (no spaces) when first names clash. */
+/** What you type after @ for each player: first name, or the name shown ("Mike B." → MikeB) when first names clash. */
 function handles(players: Player[]): Map<string, string> {
   const first = (p: Player) => p.name.split(' ')[0]
   const counts = new Map<string, number>()
   for (const p of players) counts.set(first(p).toLowerCase(), (counts.get(first(p).toLowerCase()) ?? 0) + 1)
-  return new Map(players.map(p => [p.id, (counts.get(first(p).toLowerCase())! > 1 ? p.name : first(p)).replace(/\s+/g, '')]))
+  return new Map(players.map(p => [p.id, (counts.get(first(p).toLowerCase())! > 1 ? p.name : first(p)).replace(/[\s.]+/g, '')]))
 }
 
 /**

@@ -8,8 +8,9 @@ import { BOWL_NAME, BOWL_SHARE } from '@/lib/bowls/constants'
 /**
  * Where a shared join link lands (/bowls/join?c=…): no sign-in needed.
  *
- * Someone new types their name and email and gets the same "set your
- * password" email an invite sends. Someone already signed in — an NFL player
+ * Someone new types their name, email and a password and is signed straight
+ * in — no email link to click. (An email that already has a login keeps its
+ * password; see /api/bowls/join-link.) Someone already signed in — an NFL player
  * or a past bowl player — joins with one tap. A wrong or old link, or one
  * opened after picks lock, says so.
  */
@@ -17,12 +18,14 @@ type Info = { season: number; label: string; open: boolean }
 
 export default function BowlJoin() {
   const router = useRouter()
-  const { loading: authLoading, account, player, nflProfile, token } = useBowlAuth()
+  const { loading: authLoading, account, player, nflProfile, token, signIn } = useBowlAuth()
   const code = typeof router.query.c === 'string' ? router.query.c : ''
   const [info, setInfo] = useState<Info | null>(null)
   const [bad, setBad] = useState('')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState<{ outcome: string; message: string } | null>(null)
@@ -41,10 +44,18 @@ export default function BowlJoin() {
     try {
       const res = await fetch('/api/bowls/join-link', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ c: code, name: name.trim(), email: email.trim() }),
+        body: JSON.stringify({ c: code, name: name.trim(), email: email.trim(), password }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error ?? 'Could not join')
+      // In: sign them in with the password they just typed and go to their picks.
+      // (For an existing account that only works if they typed its password.)
+      if (json.outcome === 'joined' || json.outcome === 'added') {
+        try {
+          const who = await signIn(String(json.email), password)
+          if (who.player) { router.replace('/bowls'); return }
+        } catch {}
+      }
       setDone(json)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not join')
@@ -125,11 +136,21 @@ export default function BowlJoin() {
                 <label htmlFor="join-email" className="block text-sm font-medium text-zinc-300 mb-1.5">Email address</label>
                 <input id="join-email" type="email" value={email} onChange={e => setEmail(e.target.value)} className={input} placeholder="you@example.com" required autoComplete="email" />
               </div>
-              <button type="submit" disabled={busy || !name.trim() || !email.trim()} className={gold}>
+              <div>
+                <label htmlFor="join-password" className="block text-sm font-medium text-zinc-300 mb-1.5">Choose a password</label>
+                <div className="relative">
+                  <input id="join-password" type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} className={`${input} pr-16`} placeholder="At least 6 characters" required minLength={6} maxLength={72} autoComplete="new-password" />
+                  <button type="button" onClick={() => setShowPassword(v => !v)} aria-pressed={showPassword}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white rounded-lg">
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </div>
+              <button type="submit" disabled={busy || !name.trim() || !email.trim() || password.length < 6} className={gold}>
                 {busy ? 'Joining…' : 'Join'}
               </button>
               <p className="text-xs text-zinc-500 text-center leading-relaxed">
-                We&apos;ll email you a link to set your password. All picks are due at the first kickoff.
+                You&apos;ll use this email and password to sign in. All picks are due at the first kickoff.
               </p>
             </form>
           )}

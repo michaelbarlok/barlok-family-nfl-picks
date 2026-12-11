@@ -5,7 +5,10 @@ import { bowlPasswordLink, emailButton, findAuthUserByEmail, sendBowlEmail } fro
 import { copyPhotoForBowls } from '@/lib/bowls/photo'
 import { carryOverManagers } from '@/lib/bowls/managed'
 
-export type InviteOutcome = 'invited' | 'added' | 'resent'
+export type InviteOutcome = 'invited' | 'added' | 'resent' | 'joined'
+
+/** Something about what was typed (e.g. a password the auth server won't take) — show it, don't log it. */
+export class InviteInputError extends Error {}
 
 /**
  * Put someone in this season's Bowl Pick'em and email them.
@@ -18,6 +21,11 @@ export type InviteOutcome = 'invited' | 'added' | 'resent'
  *   - A working login (an NFL player, or last year's bowl player) → no new
  *     password: they're added and told to sign in with the one they have.
  *
+ * With `password` (someone signing themselves up from the join link): a brand
+ * new login gets that password and is in straight away — no email link to
+ * click, just a "you're in" note. It never changes the password of a login
+ * that already exists; those go down the paths above.
+ *
  * Never writes to an NFL table. For an NFL player it reads their photo so the
  * bowl profile can start with a copy of it.
  */
@@ -26,6 +34,7 @@ export async function addOrInvitePlayer(opts: {
   season: number
   name: string
   email: string
+  password?: string
 }): Promise<{ outcome: InviteOutcome; playerId: string; message: string }> {
   const supabase = getAdminClient()
   const email = opts.email.trim().toLowerCase()
@@ -40,9 +49,10 @@ export async function addOrInvitePlayer(opts: {
   if (!authUser) {
     const { data, error } = await supabase.auth.admin.createUser({
       email,
-      password: randomBytes(32).toString('base64url'),
+      password: opts.password ?? randomBytes(32).toString('base64url'),
       email_confirm: true,
     })
+    if (error && opts.password && /password/i.test(error.message)) throw new InviteInputError(error.message)
     if (error || !data?.user) throw new Error(error?.message ?? 'Failed to create the login')
     authUser = data.user
     created = true
@@ -83,6 +93,24 @@ export async function addOrInvitePlayer(opts: {
           You'll pick a winner for every bowl game, plus the College Football Playoff. All picks are due at the first kickoff.
         </p>`)
       return { outcome: 'added', playerId, message: `${displayName} is in — they can sign in with the login they already have.` }
+    }
+
+    if (created && opts.password) {
+      // They chose their password on the join page. The note also tells the
+      // real owner of the address if someone else signed up with it.
+      await sendBowlEmail(email, `You're in the ${season} ${BOWL_NAME}`, `
+        <h1 style="font-size: 20px; margin: 0 0 16px;">You're in, ${displayName}!</h1>
+        <p style="font-size: 15px; line-height: 1.6; margin: 0 0 20px;">
+          You've joined the ${season} ${BOWL_NAME}. Sign in any time with this email and the password you chose.
+        </p>
+        ${emailButton(`${opts.origin}/bowls`, "Open the Bowl Pick'em")}
+        <p style="font-size: 13px; line-height: 1.6; color: #5a6472; margin: 0 0 8px;">
+          You'll pick a winner for every bowl game, plus the College Football Playoff. All picks are due at the first kickoff.
+        </p>
+        <p style="font-size: 12px; color: #8a93a0; margin: 0;">
+          Didn't sign up? Let Michael know.
+        </p>`).catch(err => console.error('bowls join welcome email failed:', err))
+      return { outcome: 'joined', playerId, message: `${displayName} joined.` }
     }
 
     if (!created) await supabase.auth.admin.updateUserById(playerId, { email_confirm: true })

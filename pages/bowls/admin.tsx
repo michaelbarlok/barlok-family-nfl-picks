@@ -250,7 +250,7 @@ export default function BowlAdmin() {
               <p className="text-xs text-zinc-500 mt-0.5">
                 {link && 'url' in link && !link.open
                   ? 'Joining is closed — this year’s picks are locked.'
-                  : 'Anyone with the link can join until the first kickoff. New people get an email to set their password.'}
+                  : 'Anyone with the link can join until the first kickoff. New people choose a password when they sign up.'}
               </p>
             </div>
             {link && 'url' in link && link.open && (

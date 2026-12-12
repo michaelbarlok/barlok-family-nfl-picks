@@ -12,6 +12,7 @@ import { LeaderboardCard } from '@/components/bowls/LeaderboardCard'
 import TodaysGames from '@/components/bowls/TodaysGames'
 import { useBowlLive } from '@/lib/bowls/useBowlLive'
 import { firstName, useBoard } from '@/components/bowls/board'
+import { useOnReturn } from '@/lib/bowls/useOnReturn'
 
 interface Season { season: number; status: 'setup' | 'open' | 'locked' | 'complete' }
 interface RosterPlayer { id: string; name: string; avatar_url: string | null }
@@ -73,6 +74,8 @@ export default function BowlHome() {
   }, [token])
 
   useEffect(() => { if (account) loadSeason() }, [account, loadSeason])
+  // Back in the app: fresh counts (who's in, who's done).
+  useOnReturn(loadSeason, !!account)
 
   const join = async () => {
     setJoining(true)

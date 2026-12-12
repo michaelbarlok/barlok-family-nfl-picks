@@ -8,6 +8,7 @@ import { clearSampleTeams, fillSampleTeams } from '@/lib/bowls/sample'
 import { espnFetch, fetchDate } from '@/lib/bowls/espn'
 import { guessBracket, sheetIssues } from '@/lib/bowls/bracket'
 import { PICKABLE_PHASES, isSampleTeam, onSheet, sortGames, type BowlGame, type Phase } from '@/lib/bowls/sheet'
+import { seasonPicks } from '@/lib/bowls/seasonPicks'
 
 /**
  * Bowl admin: building the pick sheet.
@@ -223,7 +224,7 @@ async function adminView(supabase: any, loaded: NonNullable<Awaited<ReturnType<t
   const counts: Record<string, number> = {}
   for (const g of games.filter(onSheet)) counts[g.phase!] = (counts[g.phase!] ?? 0) + 1
   // How many players have started — so the admin knows changes now touch real picks.
-  const { data: started } = await supabase.from('bowl_picks').select('player_id').eq('season', state.season)
+  const { data: started } = await seasonPicks(supabase, state.season, 'player_id, game_id')
   const playersWithPicks = new Set(((started ?? []) as { player_id: string }[]).map(r => r.player_id)).size
   return {
     ...state,

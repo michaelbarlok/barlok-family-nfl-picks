@@ -4,6 +4,7 @@ import { loadSeason } from '@/lib/bowls/season'
 import { emailButton, originOf, sendBowlEmail } from '@/lib/bowls/server'
 import { devicesFor, pushTo } from '@/lib/bowls/notify'
 import { managersOf, nameList } from '@/lib/bowls/managed'
+import { seasonPicks } from '@/lib/bowls/seasonPicks'
 
 /*
  * Bowl Pick'em reminders, by email and push.
@@ -108,7 +109,7 @@ async function planReminders(supabase: Db, kind: ReminderKind, only?: string[]):
   if (!ids.length) return { lockAt, targets: [], recipients: [] }
   const [pl, pk, ex] = await Promise.all([
     supabase.from('bowl_players').select('id, name, email, email_reminders').in('id', ids),
-    supabase.from('bowl_picks').select('player_id, game_id, team_id').eq('season', state.season),
+    seasonPicks(supabase, state.season),
     supabase.from('bowl_extras').select('player_id, best5, title_total').eq('season', state.season),
   ])
   const failedRead = pl.error ?? pk.error ?? ex.error

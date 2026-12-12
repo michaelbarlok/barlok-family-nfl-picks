@@ -8,6 +8,7 @@ import AdminTabs from '@/components/bowls/AdminTabs'
 import BowlHeader, { BowlAvatar } from '@/components/bowls/BowlHeader'
 import { usePhotoEdit } from '@/components/bowls/PhotoEdit'
 import RemindCard from '@/components/bowls/RemindCard'
+import { useOnReturn } from '@/lib/bowls/useOnReturn'
 
 interface AdminPlayer {
   id: string
@@ -98,6 +99,8 @@ export default function BowlAdmin() {
   }, [token])
 
   useEffect(() => { if (isAdmin) load() }, [isAdmin, load])
+  // Back in the app: fresh players and pick counts.
+  useOnReturn(load, isAdmin)
 
   const post = async (url: string, body: object) => {
     const res = await fetch(url, {

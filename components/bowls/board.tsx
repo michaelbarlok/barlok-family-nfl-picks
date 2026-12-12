@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { onSheet, type BowlGame, type Phase, type SectionKey } from '@/lib/bowls/sheet'
 import type { PickMap } from '@/lib/bowls/bracket'
@@ -7,6 +7,7 @@ import { isDecided, type Standing } from '@/lib/bowls/scoring'
 import { countdown, lockText } from '@/lib/bowls/format'
 import { useToast } from '@/components/Toast'
 import { BowlAvatar } from '@/components/bowls/BowlHeader'
+import { useOnReturn } from '@/lib/bowls/useOnReturn'
 
 /* Shared by All Picks and Standings: the data, and a few small pieces. */
 
@@ -44,10 +45,15 @@ export function useBoard() {
       setBoard(json)
       setError('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the picks')
+      // A refresh that fails (say, no signal on coming back) keeps what's showing.
+      if (!hasBoard.current) setError(err instanceof Error ? err.message : 'Could not load the picks')
     }
   }, [token])
+  const hasBoard = useRef(false)
+  hasBoard.current = !!board
   useEffect(() => { if (account) load() }, [account, load])
+  // Back in the app: fresh standings and picks.
+  useOnReturn(load, !!account)
   return { board, error, reload: load }
 }
 

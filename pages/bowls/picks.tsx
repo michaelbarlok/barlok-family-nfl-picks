@@ -44,6 +44,15 @@ interface Managed { id: string; name: string; avatar_url: string | null }
 
 interface Pending { picks: Record<string, string | null>; best5?: string[]; titleTotal?: number | null }
 const emptyPending = (): Pending => ({ picks: {} })
+const hasChanges = (p: Pending) => Object.keys(p.picks).length > 0 || p.best5 !== undefined || p.titleTotal !== undefined
+/** A save that didn't go through (no connection, server hiccup) goes back in line under anything tapped since. */
+const putBack = (failed: Pending, later: Pending): Pending => ({
+  picks: { ...failed.picks, ...later.picks },
+  best5: later.best5 !== undefined ? later.best5 : failed.best5,
+  titleTotal: later.titleTotal !== undefined ? later.titleTotal : failed.titleTotal,
+})
+// How long to wait before trying a failed save again: 2s, 5s, 10s, then every 20s.
+const RETRY_MS = [2000, 5000, 10000, 20000]
 
 /**
  * My Picks — the Bowl Pick'em sheet.
@@ -84,6 +93,8 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
   const pending = useRef<Pending>(emptyPending())
   const inFlight = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tries = useRef(0)
 
   useEffect(() => {
     if (!loading && !account) router.replace('/bowls/login')
@@ -170,15 +181,26 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
   }, [data, games, picks, best5, total, editable, toast])
 
   // One save at a time; taps made meanwhile go in the next one.
+  //
+  // A save that can't get through (no signal, the app sent to the background
+  // mid-save, a server hiccup) is never dropped: it goes back in line and is
+  // tried again — on a timer, when the connection comes back, and when the
+  // app is opened again — and the page says "Not saved" until it lands. Only
+  // a save the server turns down (say, picks just locked) is let go, and then
+  // the page reloads what's really saved.
   const flush = useCallback(async () => {
     if (inFlight.current) return
     const p = pending.current
-    if (!Object.keys(p.picks).length && p.best5 === undefined && p.titleTotal === undefined) return
+    if (!hasChanges(p)) return
+    if (retry.current) { clearTimeout(retry.current); retry.current = null }
     pending.current = emptyPending()
     inFlight.current = true
     setSaving(true)
+    let again = false
     try {
-      const res = await fetch('/api/bowls/picks', {
+      let res: Response
+      try {
+        res = await fetch('/api/bowls/picks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await token()}` },
         body: JSON.stringify({
@@ -186,26 +208,40 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
           ...(Object.keys(p.picks).length ? { picks: p.picks } : {}),
           ...(p.best5 !== undefined ? { best5: p.best5 } : {}),
           ...(p.titleTotal !== undefined ? { titleTotal: p.titleTotal } : {}),
-        }),
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Could not save')
-      setSaveFailed(false)
-      const more = pending.current
-      if (!Object.keys(more.picks).length && more.best5 === undefined && more.titleTotal === undefined) {
-        setPicks(json.picks)
-        setBest5(json.best5)
+          }),
+        })
+      } catch {
+        res = new Response(null, { status: 599 }) // never reached the server
       }
-    } catch (err) {
-      setSaveFailed(true)
-      toast.show(err instanceof Error ? err.message : 'Could not save — check your connection', 'error')
-      pending.current = emptyPending()
-      await load()
+      const json = await res.json().catch(() => ({}))
+      if (res.ok) {
+        tries.current = 0
+        setSaveFailed(false)
+        if (!hasChanges(pending.current)) {
+          setPicks(json.picks)
+          setBest5(json.best5)
+        }
+      } else if (res.status >= 500 || res.status === 401 || res.status === 408 || res.status === 429) {
+        // Didn't get through: keep it and try again.
+        pending.current = putBack(p, pending.current)
+        if (tries.current === 0) toast.show("Couldn't save — check your connection. Your picks are kept and will save on their own.", 'error')
+        tries.current += 1
+        setSaveFailed(true)
+        again = true
+      } else {
+        // Turned down: show what's really saved.
+        toast.show(json.error ?? 'Could not save', 'error')
+        tries.current = 0
+        setSaveFailed(false)
+        pending.current = emptyPending()
+        await load()
+      }
     } finally {
       inFlight.current = false
       setSaving(false)
-      const more = pending.current
-      if (Object.keys(more.picks).length || more.best5 !== undefined || more.titleTotal !== undefined) flush()
+      if (again) {
+        retry.current = setTimeout(flush, RETRY_MS[Math.min(tries.current - 1, RETRY_MS.length - 1)])
+      } else if (hasChanges(pending.current)) flush()
     }
   }, [forId, token, toast, load])
 
@@ -269,14 +305,51 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
   useEffect(() => {
     const now = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; flush() } }
     const onHide = () => { if (document.visibilityState === 'hidden') now() }
+    // Back in the app, or back online: anything not saved goes now. With
+    // nothing waiting, re-read what's saved, so a phone that sat in the
+    // background never shows picks the server doesn't have.
+    const onBack = () => {
+      if (document.visibilityState !== 'visible') return
+      if (hasChanges(pending.current)) flush()
+      else if (!inFlight.current && !previewRef.current) load()
+    }
+    const onOnline = () => { if (hasChanges(pending.current)) flush() }
     document.addEventListener('visibilitychange', onHide)
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('online', onOnline)
     window.addEventListener('pagehide', now)
     return () => {
       document.removeEventListener('visibilitychange', onHide)
+      document.removeEventListener('visibilitychange', onBack)
+      window.removeEventListener('online', onOnline)
       window.removeEventListener('pagehide', now)
+      if (retry.current) { clearTimeout(retry.current); retry.current = null }
       now()
     }
-  }, [flush])
+  }, [flush, load])
+
+  // Not saved yet: closing or refreshing asks first, and tapping away to
+  // another page checks too — the picks only live on this screen until then.
+  useEffect(() => {
+    if (!saveFailed) return
+    const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || e.defaultPrevented || e.button !== 0) return
+      const url = new URL(a.href, window.location.href)
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return
+      if (!window.confirm("Some of your picks aren't saved yet (no connection). Leave anyway? They'll be lost.")) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', onUnload)
+    document.addEventListener('click', onClick, true)
+    return () => {
+      window.removeEventListener('beforeunload', onUnload)
+      document.removeEventListener('click', onClick, true)
+    }
+  }, [saveFailed])
 
   // Leaving My Picks with the Best 5 or the title-game total still to do:
   // stop at a "before you go" sheet (in-app links), and ask the browser to
@@ -386,7 +459,7 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
               </button>
             )}
             <span className="ml-auto text-zinc-500 truncate" aria-live="polite">
-              {preview ? 'Preview' : saving ? 'Saving…' : saveFailed ? 'Not saved' : editable && left ? `Due in ${left}` : lockPassed ? 'Locked' : ''}
+              {preview ? 'Preview' : saving ? 'Saving…' : saveFailed ? <span className="text-red-300 font-semibold">Not saved</span> : editable && left ? `Due in ${left}` : lockPassed ? 'Locked' : ''}
             </span>
           </div>
           {sections.length > 1 && tab && (
@@ -439,6 +512,17 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
                 </div>
               )
             )}
+            {saveFailed && (
+              <div role="alert" className="rounded-2xl px-4 py-3 bg-red-500/10 border border-red-500/30 text-sm text-red-100 flex items-center gap-3">
+                <span className="flex-1">
+                  <strong>⚠️ Some picks aren&apos;t saved yet.</strong> No connection — they&apos;re kept here and will save on their own. Keep the app open until this goes away.
+                </span>
+                <button type="button" onClick={() => flush()} disabled={saving}
+                  className="press shrink-0 rounded-full bg-red-400/90 hover:bg-red-300 text-zinc-950 text-xs font-bold px-3 py-1.5 disabled:opacity-50">
+                  {saving ? 'Saving…' : 'Try again'}
+                </button>
+              </div>
+            )}
             {(!data.proxy || asManager) && data.status !== 'setup' && (
               lockPassed && !(asManager && data.override) ? (
                 <div className="rounded-2xl px-4 py-3 bg-white/[0.04] border border-white/[0.08] text-sm text-zinc-300">
@@ -450,7 +534,7 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
                 </div>
               ) : finishing ? (
                 <FinishUp prog={prog} onBest5={showBest5} onTotal={focusTotal} whose={asManager ? `${firstName}'s` : 'Your'} />
-              ) : prog.complete ? (
+              ) : prog.complete && !saveFailed ? (
                 <div className="rounded-2xl px-4 py-3 bg-emerald-500/10 border border-emerald-500/20 text-sm text-emerald-200">
                   {asManager
                     ? <>✓ {firstName}&apos;s picks are all in. You can change anything until {data.lockAt ? lockText(data.lockAt) : 'the first kickoff'}.</>

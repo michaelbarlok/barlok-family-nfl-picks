@@ -9,6 +9,19 @@ import { refreshBowlDevice } from '@/lib/bowls/pushClient'
 // Once per visit: keep this device's bowl notifications pointed at its current registration.
 let deviceRefreshed = false
 
+// Once picks lock, My Picks leaves the tab bar (everyone's picks, yours too,
+// are in All Picks). Where the season stands is read once per visit and kept
+// for the session, so the tabs don't jump about between pages.
+type SeasonClock = { status: string; lockAt: string | null }
+let seasonClock: SeasonClock | null = null
+const CLOCK_KEY = 'bowls-season-clock'
+function readClock(): SeasonClock | null {
+  if (seasonClock) return seasonClock
+  try { const v = sessionStorage.getItem(CLOCK_KEY); return v ? (seasonClock = JSON.parse(v)) : null } catch { return null }
+}
+const picksLocked = (c: SeasonClock | null) =>
+  !!c && (c.status === 'locked' || c.status === 'complete' || (!!c.lockAt && Date.now() >= Date.parse(c.lockAt)))
+
 export function BowlAvatar({ name, url, size = 32 }: { name: string; url?: string | null; size?: number }) {
   // The photo that failed, so a new one (after a change) gets its chance.
   const [broken, setBroken] = useState<string | null>(null)
@@ -126,10 +139,31 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
     return () => window.removeEventListener('scroll', onScroll)
   }, [collapsible])
 
+  const [clock, setClock] = useState<SeasonClock | null>(null)
+  useEffect(() => {
+    const known = readClock()
+    if (known) { setClock(known); return }
+    if (!account) return
+    let gone = false
+    ;(async () => {
+      try {
+        const res = await fetch('/api/bowls/status', { headers: { Authorization: `Bearer ${await token()}` } })
+        if (!res.ok) return
+        const j = await res.json()
+        seasonClock = { status: String(j.status ?? ''), lockAt: j.lockAt ?? null }
+        try { sessionStorage.setItem(CLOCK_KEY, JSON.stringify(seasonClock)) } catch {}
+        if (!gone) setClock(seasonClock)
+      } catch { /* the tab just stays */ }
+    })()
+    return () => { gone = true }
+  }, [account, token])
+  // Still shown on the page itself (a link from an email), so the active tab isn't lost.
+  const hideMyPicks = picksLocked(clock) && router.pathname !== '/bowls/picks'
+
   const name = player?.name ?? nflProfile?.name ?? account?.email ?? ''
   const tabs = [
     { href: '/bowls', label: 'Home' },
-    { href: '/bowls/picks', label: 'My Picks' },
+    ...(hideMyPicks ? [] : [{ href: '/bowls/picks', label: 'My Picks' }]),
     { href: '/bowls/all-picks', label: 'All Picks' },
     { href: '/bowls/standings', label: 'Standings' },
     { href: '/bowls/talk', label: 'Talk' },

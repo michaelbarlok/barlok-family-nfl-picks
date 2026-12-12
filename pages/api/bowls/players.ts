@@ -88,6 +88,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ success: true, message: 'Removed from this season.' })
     }
 
+    // The name they go by in the Bowl Pick'em only ("Dad"). Their login and
+    // their NFL name are untouched — bowl_players is the bowl side's own copy.
+    if (action === 'rename') {
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/\s+/g, ' ') : ''
+      if (!name || name.length > 40) return res.status(400).json({ error: 'Enter a name (40 characters at most).' })
+      const { data, error } = await supabase.from('bowl_players').update({ name }).eq('id', playerId).select('id')
+      if (error) throw error
+      if (!data?.length) return res.status(404).json({ error: 'That player isn\'t in the Bowl Pick\'em.' })
+      return res.status(200).json({ success: true, message: `Now shows as ${name} in the Bowl Pick'em.` })
+    }
+
     if (action === 'resend') {
       const { data: player } = await supabase.from('bowl_players').select('name, email').eq('id', playerId).maybeSingle()
       if (!player?.email) return res.status(404).json({ error: 'No email on file for that player' })

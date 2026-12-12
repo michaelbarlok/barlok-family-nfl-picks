@@ -168,6 +168,24 @@ export default function BowlAdmin() {
     }
   }
 
+  // Rename someone for the Bowl Pick'em only (their NFL name and login stay as they are).
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
+  const saveName = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!renaming) return
+    setBusy(renaming.id)
+    try {
+      const json = await post('/api/bowls/players', { action: 'rename', playerId: renaming.id, name: renaming.name })
+      toast.show(json.message, 'success')
+      setRenaming(null)
+      await load()
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : 'Failed', 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const act = async (p: AdminPlayer, action: 'remove' | 'resend') => {
     if (action === 'remove' && !confirm(`Remove ${p.name} from this season's Bowl Pick'em?`)) return
     setBusy(p.id)
@@ -387,11 +405,24 @@ export default function BowlAdmin() {
               <div className="flex items-center gap-3">
                 <PlayerPhoto id={p.id} name={p.name} url={p.avatar_url} onDone={load} />
                 <div className="flex-1 min-w-0">
+                  {renaming?.id === p.id ? (
+                    <form onSubmit={saveName} className="flex items-center gap-1.5">
+                      <input value={renaming.name} onChange={e => setRenaming({ id: p.id, name: e.target.value })} autoFocus maxLength={40}
+                        aria-label={`Bowl Pick'em name for ${p.name}`}
+                        className="min-w-0 flex-1 px-2 py-1 bg-white/[0.06] border border-white/[0.12] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-yellow-500/50" />
+                      <button type="submit" disabled={busy === p.id || !renaming.name.trim()} className="text-xs font-semibold text-yellow-400 hover:text-yellow-300 disabled:opacity-50">Save</button>
+                      <button type="button" onClick={() => setRenaming(null)} className="text-xs text-zinc-500 hover:text-white">Cancel</button>
+                    </form>
+                  ) : (
                   <p className="text-sm font-medium text-white truncate">
                     {p.name}
+                    <button type="button" onClick={() => setRenaming({ id: p.id, name: p.name })} aria-label={`Rename ${p.name} in the Bowl Pick'em`} title="Rename (Bowl Pick'em only)"
+                      className="ml-1 text-[11px] text-zinc-500 hover:text-yellow-300 transition">✎</button>
                     {p.is_admin && <span className="ml-1.5 text-[10px] text-yellow-300">admin</span>}
                     {p.is_managed && <span className="ml-1.5 text-[10px] font-semibold text-sky-300 bg-sky-500/10 border border-sky-500/20 px-1.5 py-px rounded-full">👤 managed</span>}
                   </p>
+                  )}
+                  {renaming?.id === p.id && <p className="text-[11px] text-zinc-500 mt-0.5">Bowl Pick&apos;em only — their NFL name and login don&apos;t change.</p>}
                   {p.is_managed ? (
                     <>
                       <p className={`text-[11px] ${p.managers.length ? 'text-zinc-500' : 'text-yellow-400'}`}>

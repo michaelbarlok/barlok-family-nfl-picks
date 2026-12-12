@@ -159,10 +159,15 @@ export default function AllPicks() {
     if (live.updatedAt) jumpTo.current = null
   }, [board, games, live.updatedAt, tab, sectionOf, view])
 
+  // The grid fills the screen under the controls and is the only thing that
+  // scrolls — the page itself stays put, so there's one scroll, not two. On a
+  // short screen (a phone sideways) there isn't room under the controls, so
+  // the page scrolls once to bring the grid up and the grid then fills it.
+  const fitGrid = view === 'grid' && !!board && !board.hidden && !error
   return (
-    <div className="min-h-screen bg-zinc-950 pb-16">
+    <div className={fitGrid ? 'h-[100dvh] overflow-hidden flex flex-col bg-zinc-950 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-screen [@media(max-height:500px)]:overflow-visible' : 'min-h-screen bg-zinc-950 pb-16'}>
       <BowlHeader subtitle="All Picks" />
-      <main className={`${view === 'grid' ? 'max-w-6xl' : 'max-w-3xl'} mx-auto px-4 py-5 space-y-3 animate-fade-in`}>
+      <main className={`${view === 'grid' ? 'max-w-6xl' : 'max-w-3xl'} mx-auto px-4 py-5 space-y-3 animate-fade-in ${fitGrid ? 'w-full flex-1 min-h-0 flex flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''}`}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-white">All Picks</h1>
@@ -439,6 +444,17 @@ const FOOT_ROW = 34 // px — fixed, so the pinned totals can stack along the bo
  */
 function Grid({ board, groups, me, live, tab, sections }: { board: Board; groups: Group[]; me?: string; live: LiveMap; tab: Tab; sections: PickSection[] }) {
   const { teams, out } = useLookups(board)
+  // In a short box (a phone) the totals pinned along the bottom would cover
+  // the games, so only Total pts stays pinned there; the rest scroll in.
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [boxH, setBoxH] = useState(1000)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setBoxH(el.clientHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const ranked = board.standings ?? []
   const mine = ranked.find(s => s.id === me)
   const cols = mine ? [mine, ...ranked.filter(s => s.id !== me)] : ranked
@@ -471,12 +487,15 @@ function Grid({ board, groups, me, live, tab, sections }: { board: Board; groups
     return n ? { away: Math.round((away / n) * 100), home: Math.round((home / n) * 100) } : null
   }
   const topOf = (f: Foot) => (f.best === 'max' ? Math.max(...cols.map(c => f.value(c) ?? -Infinity)) : null)
-  const bottomOf = (i: number) => (foot.length - 1 - i) * FOOT_ROW
+  const pinAll = boxH >= 77 + foot.length * FOOT_ROW + 5 * 44
+  const pinned = (key: string) => pinAll || key === 'total'
+  const bottomOf = (i: number) => (pinAll ? (foot.length - 1 - i) * FOOT_ROW : 0)
 
   return (
-    // Sized to fit under the page header, so once it's scrolled into view the
-    // names, the games and the totals along the bottom are all on screen.
-    <div className="glass-card rounded-2xl overflow-auto max-h-[calc(100dvh-180px)] -mx-1" role="region" aria-label="Picks grid" tabIndex={0}>
+    // Fills the rest of the screen (the page doesn't scroll in grid view), so
+    // the names, the games and the totals along the bottom are all on screen
+    // and this box is the one thing that scrolls.
+    <div ref={boxRef} className="glass-card rounded-2xl overflow-auto overscroll-contain flex-1 min-h-0 -mx-1 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:h-[calc(100dvh-16px)]" role="region" aria-label="Picks grid" tabIndex={0}>
       <table className="border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
@@ -535,15 +554,15 @@ function Grid({ board, groups, me, live, tab, sections }: { board: Board; groups
             return (
               <tr key={f.key} style={{ height: FOOT_ROW }}>
                 <th scope="row" className={`sticky left-0 z-20 bg-zinc-900 px-3 text-left text-[10px] font-semibold uppercase tracking-wider border-r border-white/[0.08] ${i === 0 ? 'border-t border-t-yellow-600/30' : ''} ${emphasize ? 'text-yellow-300' : 'text-zinc-400'}`}
-                  style={{ bottom: bottomOf(i), height: FOOT_ROW }}>
+                  style={pinned(f.key) ? { bottom: bottomOf(i), height: FOOT_ROW } : { height: FOOT_ROW }}>
                   {f.label}
                 </th>
                 {cols.map(s => {
                   const v = f.value(s)
                   const lead = top !== null && v === top && top > 0
                   return (
-                    <td key={s.id} className={`sticky z-10 px-1 text-center text-[11px] tabular-nums ${s.id === me ? 'bg-zinc-800' : 'bg-zinc-900'} ${i === 0 ? 'border-t border-t-yellow-600/30' : ''} ${emphasize ? 'font-extrabold text-white' : 'font-semibold text-zinc-300'} ${lead ? 'text-yellow-300' : ''}`}
-                      style={{ bottom: bottomOf(i), height: FOOT_ROW }}>
+                    <td key={s.id} className={`${pinned(f.key) ? 'sticky z-10' : ''} px-1 text-center text-[11px] tabular-nums ${s.id === me ? 'bg-zinc-800' : 'bg-zinc-900'} ${i === 0 ? 'border-t border-t-yellow-600/30' : ''} ${emphasize ? 'font-extrabold text-white' : 'font-semibold text-zinc-300'} ${lead ? 'text-yellow-300' : ''}`}
+                      style={pinned(f.key) ? { bottom: bottomOf(i), height: FOOT_ROW } : { height: FOOT_ROW }}>
                       {f.show(s)}
                     </td>
                   )

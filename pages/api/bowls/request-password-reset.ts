@@ -1,8 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { isValidEmail, isValidOrigin } from '@/lib/validation'
 import { getAdminClient } from '@/lib/supabaseAdmin'
-import { BOWL_NAME } from '@/lib/bowls/constants'
-import { bowlPasswordLink, emailButton, originOf, sendBowlEmail } from '@/lib/bowls/server'
+import { originOf, sendBowlResetEmail } from '@/lib/bowls/server'
 
 /**
  * "Forgot password?" on the Bowl Pick'em sign-in screen.
@@ -42,18 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const { data: player } = await getAdminClient()
       .from('bowl_players').select('id').eq('email', cleanEmail).maybeSingle()
-    if (player) {
-      const link = await bowlPasswordLink(originOf(req), cleanEmail, false)
-      await sendBowlEmail(cleanEmail, `Reset your ${BOWL_NAME} password`, `
-        <h1 style="font-size: 20px; margin: 0 0 16px;">Reset your password</h1>
-        <p style="font-size: 15px; line-height: 1.6; margin: 0 0 20px;">
-          Someone asked to reset the password for this address. Click below to choose a new one.
-        </p>
-        ${emailButton(link, 'Choose a new password')}
-        <p style="font-size: 12px; color: #8a93a0; margin: 0;">
-          This link expires in 24 hours and can only be used once. If you didn't ask for this, you can ignore this email — your password won't change.
-        </p>`)
-    }
+    if (player) await sendBowlResetEmail(originOf(req), cleanEmail)
   } catch (err) {
     console.error('bowls/request-password-reset error:', err)
   }

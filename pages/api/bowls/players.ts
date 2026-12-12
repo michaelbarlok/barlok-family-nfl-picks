@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { isValidOrigin } from '@/lib/validation'
 import { getAdminClient } from '@/lib/supabaseAdmin'
-import { bowlCaller, isBowlAdminEmail, isMissingBowlTables, MIGRATION_HINT, originOf } from '@/lib/bowls/server'
+import { bowlCaller, isBowlAdminEmail, isMissingBowlTables, MIGRATION_HINT, originOf, sendBowlResetEmail } from '@/lib/bowls/server'
 import { addOrInvitePlayer } from '@/lib/bowls/invite'
 import { copyPhotoForBowls } from '@/lib/bowls/photo'
 import {
@@ -86,6 +86,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { error } = await supabase.from('bowl_entries').delete().eq('season', current.season).eq('player_id', playerId)
       if (error) throw error
       return res.status(200).json({ success: true, message: 'Removed from this season.' })
+    }
+
+    // The name they go by in the Bowl Pick'em only ("Dad"). Their login and
+    // their NFL name are untouched — bowl_players is the bowl side's own copy.
+    if (action === 'rename') {
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/\s+/g, ' ') : ''
+      if (!name || name.length > 40) return res.status(400).json({ error: 'Enter a name (40 characters at most).' })
+      const { data, error } = await supabase.from('bowl_players').update({ name }).eq('id', playerId).select('id')
+      if (error) throw error
+      if (!data?.length) return res.status(404).json({ error: 'That player isn\'t in the Bowl Pick\'em.' })
+      return res.status(200).json({ success: true, message: `Now shows as ${name} in the Bowl Pick'em.` })
+    }
+
+    // The admin sends someone a "choose a new password" email (they've signed
+    // in before; someone who hasn't gets Resend instead).
+    if (action === 'reset') {
+      const { data: player } = await supabase.from('bowl_players').select('name, email').eq('id', playerId).maybeSingle()
+      if (!player?.email) return res.status(404).json({ error: 'No email on file for that player' })
+      await sendBowlResetEmail(originOf(req), player.email)
+      return res.status(200).json({ success: true, message: `Password reset email sent to ${player.email}.` })
     }
 
     if (action === 'resend') {

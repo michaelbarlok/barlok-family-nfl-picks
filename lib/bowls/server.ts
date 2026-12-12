@@ -110,6 +110,20 @@ export async function bowlPasswordLink(origin: string, email: string, invite: bo
   return `${origin}/bowls/reset-password?${invite ? 'invite=1&' : ''}token_hash=${encodeURIComponent(data.properties.hashed_token)}`
 }
 
+/** The Bowl Pick'em "choose a new password" email — from Forgot password, or sent by the admin. */
+export async function sendBowlResetEmail(origin: string, email: string): Promise<void> {
+  const link = await bowlPasswordLink(origin, email, false)
+  await sendBowlEmail(email, `Reset your ${BOWL_NAME} password`, `
+    <h1 style="font-size: 20px; margin: 0 0 16px;">Reset your password</h1>
+    <p style="font-size: 15px; line-height: 1.6; margin: 0 0 20px;">
+      Someone asked to reset the password for this address. Click below to choose a new one.
+    </p>
+    ${emailButton(link, 'Choose a new password')}
+    <p style="font-size: 12px; color: #8a93a0; margin: 0;">
+      This link expires in 24 hours and can only be used once. If you didn't ask for this, you can ignore this email — your password won't change.
+    </p>`)
+}
+
 /** Find a login by email, whichever side made it. */
 export async function findAuthUserByEmail(email: string): Promise<User | null> {
   const supabase = getAdminClient()

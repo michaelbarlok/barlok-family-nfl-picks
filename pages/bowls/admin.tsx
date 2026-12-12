@@ -186,8 +186,9 @@ export default function BowlAdmin() {
     }
   }
 
-  const act = async (p: AdminPlayer, action: 'remove' | 'resend') => {
+  const act = async (p: AdminPlayer, action: 'remove' | 'resend' | 'reset') => {
     if (action === 'remove' && !confirm(`Remove ${p.name} from this season's Bowl Pick'em?`)) return
+    if (action === 'reset' && !confirm(`Send ${p.name} an email to choose a new password (${p.email})?`)) return
     setBusy(p.id)
     try {
       const json = await post('/api/bowls/players', { action, playerId: p.id })
@@ -457,6 +458,13 @@ export default function BowlAdmin() {
                   <button onClick={() => act(p, 'resend')} disabled={busy === p.id}
                     className="text-xs font-medium text-yellow-400 hover:text-yellow-300 disabled:opacity-50 transition">
                     Resend
+                  </button>
+                )}
+                {/* Forgot their password: a "choose a new password" email, same as Forgot password sends. */}
+                {p.signed_in && p.email && !p.is_managed && (
+                  <button onClick={() => act(p, 'reset')} disabled={busy === p.id} aria-label={`Send ${p.name} a password reset email`}
+                    className="text-xs font-medium text-yellow-400 hover:text-yellow-300 disabled:opacity-50 transition">
+                    Reset pw
                   </button>
                 )}
                 {/* The Email tab's email, to just them — someone added after it went out. */}

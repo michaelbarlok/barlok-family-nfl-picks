@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { isValidOrigin } from '@/lib/validation'
 import { getAdminClient } from '@/lib/supabaseAdmin'
-import { bowlCaller, isBowlAdminEmail, isMissingBowlTables, MIGRATION_HINT, originOf } from '@/lib/bowls/server'
+import { bowlCaller, isBowlAdminEmail, isMissingBowlTables, MIGRATION_HINT, originOf, sendBowlResetEmail } from '@/lib/bowls/server'
 import { addOrInvitePlayer } from '@/lib/bowls/invite'
 import { copyPhotoForBowls } from '@/lib/bowls/photo'
 import {
@@ -97,6 +97,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (error) throw error
       if (!data?.length) return res.status(404).json({ error: 'That player isn\'t in the Bowl Pick\'em.' })
       return res.status(200).json({ success: true, message: `Now shows as ${name} in the Bowl Pick'em.` })
+    }
+
+    // The admin sends someone a "choose a new password" email (they've signed
+    // in before; someone who hasn't gets Resend instead).
+    if (action === 'reset') {
+      const { data: player } = await supabase.from('bowl_players').select('name, email').eq('id', playerId).maybeSingle()
+      if (!player?.email) return res.status(404).json({ error: 'No email on file for that player' })
+      await sendBowlResetEmail(originOf(req), player.email)
+      return res.status(200).json({ success: true, message: `Password reset email sent to ${player.email}.` })
     }
 
     if (action === 'resend') {

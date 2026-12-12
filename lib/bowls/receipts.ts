@@ -7,6 +7,7 @@ import { emailButton, sendBowlEmail } from '@/lib/bowls/server'
 import { devicesFor, pushTo } from '@/lib/bowls/notify'
 import { managersOf, nameList } from '@/lib/bowls/managed'
 import { etText } from '@/lib/bowls/reminders'
+import { seasonPicks } from '@/lib/bowls/seasonPicks'
 
 /*
  * Pick receipts: once picks lock at the first kickoff, everyone gets a copy of
@@ -107,7 +108,7 @@ export async function sendReceipts(supabase: Db, origin: string): Promise<Receip
   if (!ids.length) return { players: 0, emails: 0, pushes: 0, failed: 0 }
   const [pl, pk, ex] = await Promise.all([
     supabase.from('bowl_players').select('id, name, email').in('id', ids),
-    supabase.from('bowl_picks').select('player_id, game_id, team_id, updated_at').eq('season', state.season),
+    seasonPicks(supabase, state.season, 'player_id, game_id, team_id, updated_at'),
     supabase.from('bowl_extras').select('player_id, best5, title_total, updated_at').eq('season', state.season),
   ])
   const failedRead = pl.error ?? pk.error ?? ex.error

@@ -6,6 +6,7 @@ import { cleanBest5, cleanPicks } from '@/lib/bowls/bracket'
 import { isDecided, score, type Entry } from '@/lib/bowls/scoring'
 import { onSheet } from '@/lib/bowls/sheet'
 import { withShownNames } from '@/lib/bowls/names'
+import { seasonPicks } from '@/lib/bowls/seasonPicks'
 
 /**
  * GET /api/bowls/history — the champions of seasons played in the app (the
@@ -38,7 +39,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!ids.length) continue
       const [{ data: players }, { data: pickRows }, { data: extraRows }] = await Promise.all([
         supabase.from('bowl_players').select('id, name, avatar_url').in('id', ids),
-        supabase.from('bowl_picks').select('player_id, game_id, team_id').eq('season', season),
+        seasonPicks(supabase, season),
         supabase.from('bowl_extras').select('player_id, best5, title_total').eq('season', season),
       ])
       const raw = new Map<string, Record<string, string>>()

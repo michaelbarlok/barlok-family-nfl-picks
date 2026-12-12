@@ -5,6 +5,7 @@ import { isMissingSheetTables, loadSeason, SHEET_MIGRATION_HINT } from '@/lib/bo
 import { progress } from '@/lib/bowls/bracket'
 import { onSheet, samplePreview } from '@/lib/bowls/sheet'
 import { withShownNames } from '@/lib/bowls/names'
+import { seasonPicks } from '@/lib/bowls/seasonPicks'
 
 /**
  * GET /api/bowls/status — where the season stands and how far along each
@@ -27,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const ids = ((entries ?? []) as { player_id: string }[]).map(e => e.player_id)
     const [{ data: players }, { data: picks, error: pErr }, { data: extras, error: xErr }] = await Promise.all([
       ids.length ? supabase.from('bowl_players').select('id, name, avatar_url').in('id', ids) : Promise.resolve({ data: [] }),
-      supabase.from('bowl_picks').select('player_id, game_id, team_id').eq('season', state.season),
+      seasonPicks(supabase, state.season),
       supabase.from('bowl_extras').select('player_id, best5, title_total').eq('season', state.season),
     ])
     if (pErr) throw new Error(pErr.message)

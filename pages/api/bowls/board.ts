@@ -8,6 +8,7 @@ import { eliminations } from '@/lib/bowls/elimination'
 import { offSheetGames, samplePreview, sheetGames } from '@/lib/bowls/sheet'
 import { demoBoard } from '@/lib/bowls/demo'
 import { firstNameOf, withShownNames } from '@/lib/bowls/names'
+import { seasonPicks } from '@/lib/bowls/seasonPicks'
 
 /**
  * GET /api/bowls/board — everyone's picks and the standings.
@@ -65,7 +66,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const ids = ((entryRows ?? []) as { player_id: string }[]).map(e => e.player_id)
     const [{ data: players }, { data: pickRows, error: pErr }, { data: extraRows, error: xErr }] = await Promise.all([
       ids.length ? supabase.from('bowl_players').select('id, name, avatar_url').in('id', ids) : Promise.resolve({ data: [] }),
-      supabase.from('bowl_picks').select('player_id, game_id, team_id').eq('season', state.season),
+      seasonPicks(supabase, state.season),
       supabase.from('bowl_extras').select('player_id, best5, title_total').eq('season', state.season),
     ])
     if (pErr) throw new Error(pErr.message)

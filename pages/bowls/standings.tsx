@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useBowlAuth } from '@/lib/bowls/auth'
 import { PHASES, offSheetLabel, pickSections } from '@/lib/bowls/sheet'
-import { TIEBREAK_LABEL, type Standing } from '@/lib/bowls/scoring'
+import { TIEBREAK_LABEL, eliminated, pickState, teamDirectory, type Standing } from '@/lib/bowls/scoring'
+import type { BowlGame, BowlTeam } from '@/lib/bowls/sheet'
 import BowlHeader, { BowlAvatar } from '@/components/bowls/BowlHeader'
 import { PHASE_TONE, TeamLogo } from '@/components/bowls/ui'
 import { DemoNote, HiddenUntilLock, ResultsLine, StreakBadge, UpdateResults, firstName, pts, sectionPoints, useBoard, winStreak } from '@/components/bowls/board'
@@ -11,6 +12,48 @@ import { useBowlLive } from '@/lib/bowls/useBowlLive'
 
 const rankText = (s: Standing) => `${s.tied ? 'T' : ''}${s.rank}`
 const MEDAL = ['from-yellow-300 to-yellow-600', 'from-zinc-200 to-zinc-400', 'from-amber-600 to-amber-800']
+
+type B5State = 'won' | 'lost' | 'dead' | 'pending'
+const B5_TONE: Record<B5State, string> = {
+  won: 'bg-emerald-500/15 text-emerald-300',
+  lost: 'bg-red-500/10 text-red-300/80 line-through decoration-red-400/70',
+  dead: 'bg-white/[0.03] text-zinc-500 line-through',
+  pending: 'bg-white/[0.06] text-zinc-200',
+}
+const B5_WORD: Record<B5State, string> = { won: 'won', lost: 'lost', dead: 'out', pending: 'to play' }
+
+/**
+ * A player's Best 5, small enough to share a line: each starred pick as its
+ * team's logo and abbreviation, tinted by how it went — green won, red lost,
+ * struck through if that team's already out, plain still to play — in kickoff
+ * order. An empty spot (it counts as a loss) shows as ☆.
+ */
+function Best5Strip({ ids, picks, lookups }: {
+  ids: string[]; picks: Record<string, string>
+  lookups: { byId: Map<string, BowlGame>; teams: Map<string, BowlTeam>; out: Set<string> }
+}) {
+  const stars = ids
+    .map(id => ({ g: lookups.byId.get(id), teamId: picks[id] }))
+    .filter((x): x is { g: BowlGame; teamId: string } => !!x.g && !!x.teamId)
+    .sort((a, b) => (a.g.kickoff_time ?? '').localeCompare(b.g.kickoff_time ?? ''))
+    .map(({ g, teamId }) => ({ g, team: lookups.teams.get(teamId) ?? null, teamId, state: pickState(g, teamId, lookups.out) as B5State }))
+  const empty = Math.max(0, 5 - stars.length)
+  const label = `Best 5: ${stars.map(x => `${x.team?.name ?? 'Team'} (${B5_WORD[x.state]})`).join(', ')}${empty ? `, ${empty} empty` : ''}`
+  return (
+    <span data-best5-strip className="flex items-center gap-[3px] min-w-0 overflow-hidden" aria-label={label} title={label}>
+      <span className="text-[10px] text-yellow-500/80 shrink-0" aria-hidden="true">★</span>
+      {stars.map(x => (
+        <span key={x.g.id} data-b5={x.state} className={`inline-flex items-center gap-0.5 h-3.5 pl-px pr-[3px] rounded shrink-0 text-[9px] font-bold leading-none tracking-tight ${B5_TONE[x.state]}`}>
+          <span className={x.state === 'lost' || x.state === 'dead' ? 'opacity-60' : ''}><TeamLogo team={x.team} size={12} /></span>
+          <span className="max-[339px]:hidden">{x.team?.abbr ?? x.team?.name?.slice(0, 4) ?? '?'}</span>
+        </span>
+      ))}
+      {Array.from({ length: empty }, (_, i) => (
+        <span key={`e${i}`} data-b5="empty" className="inline-flex items-center justify-center h-3.5 w-3.5 rounded border border-dashed border-white/15 text-[9px] text-zinc-600 shrink-0" aria-hidden="true">☆</span>
+      ))}
+    </span>
+  )
+}
 
 /**
  * Standings: points, then Best 5, then semifinal picks, then the closest
@@ -31,6 +74,10 @@ export default function BowlStandings() {
   const anyFinal = (board?.decided ?? 0) > 0
   const sections = pickSections(board?.games ?? [])
   const podium = anyFinal && rows.length >= 3 ? rows.slice(0, 3) : []
+  const lookups = useMemo(() => {
+    const games = board?.games ?? []
+    return { byId: new Map(games.map(g => [g.id, g])), teams: teamDirectory(games), out: eliminated(games) }
+  }, [board?.games])
 
   return (
     <div className="min-h-screen bg-zinc-950 pb-16">
@@ -79,7 +126,7 @@ export default function BowlStandings() {
                   return (
                     <div key={s.id} role="listitem" className={`border-b border-white/[0.04] last:border-0 ${me ? 'bg-yellow-500/[0.06]' : ''}`}>
                       <button onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen}
-                        className="w-full text-left px-3 sm:px-4 py-2.5 grid grid-cols-[2.25rem_1fr_auto] sm:grid-cols-[3rem_1fr_4.5rem_4.5rem_4rem] gap-2 items-center hover:bg-white/[0.03] transition">
+                        className="w-full text-left px-3 sm:px-4 py-2.5 grid grid-cols-[2.25rem_1fr_auto] sm:grid-cols-[3rem_1fr_4.5rem_4.5rem_4rem] gap-x-2 gap-y-0.5 items-center hover:bg-white/[0.03] transition">
                         <span className={`text-base font-extrabold tabular-nums text-center ${s.rank === 1 && anyFinal ? 'text-yellow-400' : 'text-zinc-300'}`}>{rankText(s)}</span>
                         <span className="flex items-center gap-2.5 min-w-0">
                           <BowlAvatar name={s.name} url={s.avatar_url} size={34} />
@@ -98,14 +145,6 @@ export default function BowlStandings() {
                                 </span>
                               )}
                             </span>
-                            {/* Points by phase, in the phases' colors. */}
-                            <span className="flex items-center gap-2.5 mt-0.5 text-[10px] text-zinc-400 tabular-nums" aria-label={sections.map(sec => `${sec.short} ${pts(sectionPoints(s, sec.key))}`).join(', ')}>
-                              {sections.map(sec => (
-                                <span key={sec.key} className="inline-flex items-center gap-1" title={`${sec.title}: ${pts(sectionPoints(s, sec.key))} points`}>
-                                  <span className={`w-1.5 h-1.5 rounded-full ${PHASE_TONE[sec.key].dot}`} aria-hidden="true" />{pts(sectionPoints(s, sec.key))}
-                                </span>
-                              ))}
-                            </span>
                             {s.aheadOn && <span className="block text-[10px] text-yellow-500/80">Ahead on {TIEBREAK_LABEL[s.aheadOn]}</span>}
                             {s.out && (
                               <span className="block text-[10px] leading-snug mt-0.5" data-eliminated={s.id}>
@@ -120,6 +159,18 @@ export default function BowlStandings() {
                         <span className="text-right">
                           <span className={`block text-lg font-extrabold tabular-nums leading-tight ${s.out ? 'text-zinc-400' : 'text-white'}`}>{pts(s.points)}</span>
                           <span className="sm:hidden block text-[10px] text-zinc-500 tabular-nums">max {pts(s.maxPoints)}</span>
+                        </span>
+                        {/* Last line, the row's full width: points by phase (in the
+                            phases' colors) on the left, the Best 5 picks on the right. */}
+                        <span className="col-span-3 sm:col-span-1 sm:col-start-2 flex items-center justify-between gap-2 min-w-0">
+                          <span className="flex items-center gap-1.5 shrink-0 text-[10px] text-zinc-400 tabular-nums" aria-label={sections.map(sec => `${sec.short} ${pts(sectionPoints(s, sec.key))}`).join(', ')}>
+                            {sections.map(sec => (
+                              <span key={sec.key} className="inline-flex items-center gap-1" title={`${sec.title}: ${pts(sectionPoints(s, sec.key))} points`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${PHASE_TONE[sec.key].dot}`} aria-hidden="true" />{pts(sectionPoints(s, sec.key))}
+                              </span>
+                            ))}
+                          </span>
+                          <Best5Strip ids={board.best5?.[s.id] ?? []} picks={board.picks?.[s.id] ?? {}} lookups={lookups} />
                         </span>
                       </button>
                       {isOpen && (

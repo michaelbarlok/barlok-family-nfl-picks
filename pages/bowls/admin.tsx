@@ -406,7 +406,8 @@ export default function BowlAdmin() {
           ) : (
             players.map(p => (
               <div key={p.id} className="px-4 py-2.5 border-b border-white/[0.04] last:border-0">
-              <div className="flex items-center gap-3">
+              {/* On a phone the actions get their own line, so they never squeeze the name. */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
                 <PlayerPhoto id={p.id} name={p.name} url={p.avatar_url} onDone={load} />
                 <div className="flex-1 min-w-0">
                   {renaming?.id === p.id ? (
@@ -451,6 +452,7 @@ export default function BowlAdmin() {
                     </p>
                   )}
                 </div>
+                <div data-actions className="w-full sm:w-auto min-[380px]:pl-11 sm:pl-0 shrink-0 whitespace-nowrap flex items-center gap-4 sm:gap-3">
                 {/* Someone else's picks stay private until the lock — then the admin can fix them (like the NFL override). */}
                 {sheet?.status === 'locked' && (
                   <Link href={`/bowls/picks?for=${p.id}`} className="text-xs font-medium text-yellow-400 hover:text-yellow-300 transition">
@@ -478,9 +480,10 @@ export default function BowlAdmin() {
                   </Link>
                 )}
                 <button onClick={() => act(p, 'remove')} disabled={busy === p.id}
-                  className="text-xs text-zinc-500 hover:text-red-400 disabled:opacity-50 transition">
+                  className="ml-auto sm:ml-0 text-xs text-zinc-500 hover:text-red-400 disabled:opacity-50 transition">
                   Remove
                 </button>
+                </div>
               </div>
               {editing?.id === p.id && (
                 <div className="mt-2.5 ml-11 space-y-2.5">

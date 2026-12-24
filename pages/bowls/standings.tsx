@@ -41,9 +41,9 @@ function Best5Strip({ ids, picks, lookups }: {
   const label = `Best 5: ${stars.map(x => `${x.team?.name ?? 'Team'} (${B5_WORD[x.state]})`).join(', ')}${empty ? `, ${empty} empty` : ''}`
   return (
     <span data-best5-strip className="flex items-center gap-[3px] min-w-0 overflow-hidden" aria-label={label} title={label}>
-      <span className="text-[10px] text-yellow-500/80 shrink-0" aria-hidden="true">★</span>
+      <span className="text-[10px] text-yellow-500/80 shrink-0 max-[379px]:hidden" aria-hidden="true">★</span>
       {stars.map(x => (
-        <span key={x.g.id} data-b5={x.state} className={`inline-flex items-center gap-0.5 h-3.5 pl-px pr-[3px] rounded shrink-0 text-[9px] font-bold leading-none tracking-tight ${B5_TONE[x.state]}`}>
+        <span key={x.g.id} data-b5={x.state} className={`inline-flex items-center gap-0.5 h-3.5 pl-px pr-[3px] max-[379px]:pr-0.5 rounded shrink-0 text-[9px] font-bold leading-none tracking-tight max-[379px]:tracking-tighter ${B5_TONE[x.state]}`}>
           <span className={x.state === 'lost' || x.state === 'dead' ? 'opacity-60' : ''}><TeamLogo team={x.team} size={12} /></span>
           <span className="max-[339px]:hidden">{x.team?.abbr ?? x.team?.name?.slice(0, 4) ?? '?'}</span>
         </span>
@@ -131,21 +131,25 @@ export default function BowlStandings() {
                         <span className="flex items-center gap-2.5 min-w-0">
                           <BowlAvatar name={s.name} url={s.avatar_url} size={34} />
                           <span className="min-w-0">
-                            <span className="flex items-center gap-1.5">
+                            <span className="flex flex-wrap items-center gap-x-1.5">
                               <span className={`text-sm font-semibold truncate ${me ? 'text-yellow-300' : 'text-white'}`}>{s.name}</span>
                               {me && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wider text-yellow-400/90">You</span>}
                               <StreakBadge n={winStreak(board.games ?? [], board.picks?.[s.id])} />
+                              {s.aheadOn && (
+                                <span className="shrink-0 whitespace-nowrap text-[10px] text-yellow-500/80" title={`Ahead on ${TIEBREAK_LABEL[s.aheadOn]}`}>
+                                  <span className="max-[379px]:sr-only">Ahead on </span><span aria-hidden="true" className="min-[380px]:hidden">▲ </span>{TIEBREAK_LABEL[s.aheadOn]}
+                                </span>
+                              )}
                             </span>
-                            <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 min-w-0">
-                              <span className="sm:hidden tabular-nums">{s.wins}–{s.losses} ·</span>
-                              <span className="tabular-nums">★ {s.best5Wins}–{s.best5Losses}</span>
+                            <span className="flex items-center gap-1.5 max-[379px]:gap-1 text-[11px] text-zinc-500 min-w-0">
+                              <span className="sm:hidden shrink-0 whitespace-nowrap tabular-nums">{s.wins}–{s.losses} ·</span>
+                              <span className="shrink-0 whitespace-nowrap tabular-nums">★ {s.best5Wins}–{s.best5Losses}</span>
                               {s.champion && (
                                 <span className={`inline-flex items-center gap-1 min-w-0 ${s.championState === 'lost' || s.championState === 'dead' ? 'line-through opacity-60' : ''}`}>
                                   · <TeamLogo team={s.champion} size={14} /><span className="truncate">{s.champion.name}</span>
                                 </span>
                               )}
                             </span>
-                            {s.aheadOn && <span className="block text-[10px] text-yellow-500/80">Ahead on {TIEBREAK_LABEL[s.aheadOn]}</span>}
                             {s.out && (
                               <span className="block text-[10px] leading-snug mt-0.5" data-eliminated={s.id}>
                                 <span className="font-semibold text-red-400/90">Eliminated</span>
@@ -162,10 +166,10 @@ export default function BowlStandings() {
                         </span>
                         {/* Last line, the row's full width: points by phase (in the
                             phases' colors) on the left, the Best 5 picks on the right. */}
-                        <span className="col-span-3 sm:col-span-1 sm:col-start-2 flex items-center justify-between gap-2 min-w-0">
-                          <span className="flex items-center gap-1.5 shrink-0 text-[10px] text-zinc-400 tabular-nums" aria-label={sections.map(sec => `${sec.short} ${pts(sectionPoints(s, sec.key))}`).join(', ')}>
+                        <span className="col-span-3 sm:col-span-4 sm:col-start-2 flex items-center justify-between gap-2 max-[379px]:gap-1.5 min-w-0">
+                          <span className="flex items-center gap-1.5 max-[379px]:gap-1 shrink-0 text-[10px] text-zinc-400 tabular-nums" aria-label={sections.map(sec => `${sec.short} ${pts(sectionPoints(s, sec.key))}`).join(', ')}>
                             {sections.map(sec => (
-                              <span key={sec.key} className="inline-flex items-center gap-1" title={`${sec.title}: ${pts(sectionPoints(s, sec.key))} points`}>
+                              <span key={sec.key} className="inline-flex items-center gap-1 max-[379px]:gap-0.5" title={`${sec.title}: ${pts(sectionPoints(s, sec.key))} points`}>
                                 <span className={`w-1.5 h-1.5 rounded-full ${PHASE_TONE[sec.key].dot}`} aria-hidden="true" />{pts(sectionPoints(s, sec.key))}
                               </span>
                             ))}

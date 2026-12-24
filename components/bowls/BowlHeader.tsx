@@ -51,8 +51,10 @@ export function BowlAvatar({ name, url, size = 32 }: { name: string; url?: strin
  * page never jumps under your finger. `onCollapse` tells the page, which can
  * tighten its bar too.
  */
-export default function BowlHeader({ subtitle, children, collapsible = false, onCollapse }: {
+export default function BowlHeader({ subtitle, children, collapsible = false, onCollapse, wide = false }: {
   subtitle?: string; children?: React.ReactNode; collapsible?: boolean; onCollapse?: (collapsed: boolean) => void
+  /** For a page wider than the rest (the picks grid): the header lines up with it. */
+  wide?: boolean
 }) {
   const router = useRouter()
   const { player, account, nflProfile, isAdmin, signOut, token } = useBowlAuth()
@@ -86,16 +88,6 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
 
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  // On a phone the tabs scroll sideways: bring the page you're on into view
-  // (History, at the end, would otherwise sit off the edge).
-  const navRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const nav = navRef.current
-    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!nav || !on) return
-    const left = on.offsetLeft - nav.offsetLeft
-    if (left < nav.scrollLeft || left + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = left - (nav.clientWidth - on.offsetWidth) / 2
-  }, [router.pathname])
 
   useEffect(() => {
     if (!open) return
@@ -172,6 +164,34 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
   ]
   const active = (href: string) => href === '/bowls/admin' ? router.pathname.startsWith('/bowls/admin') : router.pathname === href
 
+  // The tabs scroll sideways when they don't fit (the admin has one more, and
+  // Talk's unread badge takes room): keep the page you're on in view — also
+  // when the badge arrives late — and fade the edge that has more behind it.
+  const navRef = useRef<HTMLElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  const checkMore = () => {
+    const nav = navRef.current
+    if (!nav) return
+    const left = nav.scrollLeft > 2, right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2
+    setMore(m => (m.left === left && m.right === right ? m : { left, right }))
+  }
+  const tabKey = tabs.map(t => t.href).join()
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    const on = nav.querySelector<HTMLElement>('[aria-current="page"]')
+    if (on) {
+      const left = on.offsetLeft - nav.offsetLeft
+      if (left < nav.scrollLeft || left + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = left - (nav.clientWidth - on.offsetWidth) / 2
+    }
+    checkMore()
+    window.addEventListener('resize', checkMore)
+    return () => window.removeEventListener('resize', checkMore)
+  }, [router.pathname, tabKey, unread])
+  const fade = more.left || more.right
+    ? `linear-gradient(to right, ${more.left ? 'transparent, #000 28px' : '#000 0'}, ${more.right ? '#000 calc(100% - 28px), transparent' : '#000 100%'})`
+    : undefined
+
   return (
     <>
     {/* Under the phone's status bar: always covered, so a collapsed header's
@@ -180,7 +200,7 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
     <header data-collapsed={collapsible ? String(collapsed) : undefined}
       className={`sticky top-0 z-30 border-b border-white/[0.06] bg-zinc-950/80 backdrop-blur-xl safe-top ${collapsible ? 'transition-transform duration-200 ease-out' : ''}`}
       style={collapsible && collapsed ? { transform: `translateY(-${topHeight}px)` } : undefined}>
-      <div ref={topRef} className="max-w-3xl mx-auto px-4">
+      <div ref={topRef} className={`${wide ? 'max-w-6xl' : 'max-w-3xl'} mx-auto px-4`}>
         <div className="flex items-center justify-between gap-2 py-3">
           <Link href="/bowls" className="flex items-center gap-2.5 min-w-0">
             <img src="/logos/cfp-trophy.svg" alt="" className="w-7 h-8 object-contain shrink-0" />
@@ -227,15 +247,16 @@ export default function BowlHeader({ subtitle, children, collapsible = false, on
           )}
         </div>
         {(player || isAdmin) && (
-          <nav ref={navRef} aria-label="Bowl Pick'em" className="flex items-center gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
+          <nav ref={navRef} aria-label="Bowl Pick'em" onScroll={checkMore} style={{ maskImage: fade, WebkitMaskImage: fade }}
+            className="flex items-center gap-0 min-[380px]:gap-0.5 sm:gap-1 pb-2 -mt-1 overflow-x-auto no-scrollbar">
             {tabs.map(t => {
               const on = active(t.href)
               return (
                 <Link key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
-                  className={`shrink-0 h-8 flex items-center px-3 text-[13px] font-medium rounded-full whitespace-nowrap transition ${on ? 'bg-white/[0.10] text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'}`}>
+                  className={`shrink-0 h-8 flex items-center px-[7px] min-[380px]:px-2.5 sm:px-3 text-[13px] font-medium rounded-full whitespace-nowrap transition ${on ? 'bg-white/[0.10] text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'}`}>
                   {t.label}
                   {t.href === '/bowls/talk' && unread > 0 && (
-                    <span className="ml-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-yellow-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center" aria-label={`${unread} unread`}>
+                    <span className="ml-1 min-w-[17px] h-[17px] px-1 rounded-full bg-yellow-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center" aria-label={`${unread} unread`}>
                       {unread > 9 ? '9+' : unread}
                     </span>
                   )}

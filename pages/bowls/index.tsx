@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast'
 import BowlHeader, { BowlAvatar } from '@/components/bowls/BowlHeader'
 import BowlRules from '@/components/bowls/BowlRules'
 import { countdown, lockText } from '@/lib/bowls/format'
+import { MyStanding } from '@/components/bowls/MyStanding'
 import { LeaderboardCard } from '@/components/bowls/LeaderboardCard'
 import TodaysGames from '@/components/bowls/TodaysGames'
 import { useBowlLive } from '@/lib/bowls/useBowlLive'
@@ -47,7 +48,7 @@ export default function BowlHome() {
   // Where the sheet stands and everyone's progress — counts only. Missing until
   // the sheet tables exist, and the page works without it.
   const [sheet, setSheet] = useState<SeasonStatus | null>(null)
-  const { board, reload: reloadBoard } = useBoard()
+  const { board, error: boardError, reload: reloadBoard } = useBoard()
   // Today's games, live: polls only while one of them could be on.
   const live = useBowlLive(board && !board.hidden && !board.demo ? board.games : undefined, reloadBoard)
 
@@ -127,6 +128,8 @@ export default function BowlHome() {
   const dueIn = nudge && sheet!.lockAt ? countdown(sheet!.lockAt) : null
   // (Not the admin's made-up preview board: the home page stays as it is.)
   const leaders = inSeason && board?.hidden === false && !board.demo && board.standings ? board : null
+  // Locked, with the standings still on their way: hold the top card's place.
+  const standingsComing = inSeason && !board && !boardError && (status === 'locked' || status === 'complete')
 
   return (
     <div className="min-h-screen bg-zinc-950 pb-12">
@@ -191,6 +194,9 @@ export default function BowlHome() {
               </>
             )}
           </div>
+        ) : standingsComing ? <div className="skeleton h-44 rounded-2xl" />
+        : leaders?.standings?.some(s => s.id === player!.id) ? (
+          <MyStanding board={leaders} me={player!.id} label={label} live={live.byGameId} lockAt={sheet?.lockAt} />
         ) : (
           <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-800/90 via-zinc-900 to-zinc-950 border border-yellow-600/25 p-5 shadow-lg shadow-black/40">
             <img src="/logos/cfp-trophy.svg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-4 -bottom-6 h-40 w-auto opacity-[0.12]" />
@@ -275,7 +281,7 @@ export default function BowlHome() {
           </div>
         )}
 
-        {!setupMissing && <BowlRules />}
+        {!setupMissing && <BowlRules fold={status === 'locked' || status === 'complete'} />}
 
         {isAdmin && !setupMissing && (
           <div className="grid sm:grid-cols-2 gap-3">

@@ -652,7 +652,7 @@ function PicksFor({ forId, managing, onManaging }: { forId?: string; managing: M
               )
             })()}
 
-            <div className="pt-4"><BowlRules /></div>
+            <div className="pt-4"><BowlRules fold={lockPassed} /></div>
           </>
         )}
       </main>

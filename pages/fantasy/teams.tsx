@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import FantasyHeader, { Loading } from '@/components/fantasy/FantasyHeader'
 import { useLeague } from '@/components/fantasy/useLeague'
-import { Headshot, InjuryTag, MemberAvatar, NflLogo, NotFound, PosChip } from '@/components/fantasy/ui'
+import { Headshot, InjuryTag, MemberAvatar, NflLogo, NotFound, PosChip, RoundPoints } from '@/components/fantasy/ui'
 import { ROUND_LABEL, ROUND_ORDER, ROUND_SHORT, SLOTS, ptsText, scoreItems } from '@/lib/fantasy/rules'
 import type { FTeam, FTeamPlayer, League } from '@/components/fantasy/types'
 
@@ -70,7 +70,7 @@ function PlayerRow({ slot, p, rounds }: { slot: string; p: FTeamPlayer | null; r
   return (
     <li data-player={p.espn_id}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} disabled={!games.length}
-        className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition enabled:hover:bg-white/[0.03] ${p.alive ? '' : 'opacity-55'}`}>
+        className={`w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left transition enabled:hover:bg-white/[0.03] ${p.alive ? '' : 'opacity-55'}`}>
         <span className="w-9 text-[10px] font-bold text-zinc-500 shrink-0">{slot}</span>
         <Headshot url={p.headshot} name={p.name} size={32} />
         <span className="flex-1 min-w-0">
@@ -83,13 +83,9 @@ function PlayerRow({ slot, p, rounds }: { slot: string; p: FTeamPlayer | null; r
             <PosChip pos={p.position} small /><NflLogo team={p.team} size={13} />{p.team}
             {!p.alive && <span className="text-red-300/80">· out</span>}
           </span>
-          {rounds.length > 0 && (
-            <span className="block text-[10px] text-zinc-500 tabular-nums truncate mt-0.5">
-              {rounds.map(r => `${ROUND_SHORT[r]} ${p.byRound[r] !== undefined ? ptsText(p.byRound[r]!) : '–'}`).join(' · ')}
-            </span>
-          )}
         </span>
         <span className="text-base font-bold text-white tabular-nums shrink-0">{ptsText(p.points)}</span>
+        {rounds.length > 0 && <RoundPoints className="w-full pl-12" items={rounds.map(r => ({ label: ROUND_SHORT[r], value: p.byRound[r] !== undefined ? ptsText(p.byRound[r]!) : '–' }))} />}
       </button>
       {open && (
         <div className="px-4 pb-3 pl-[4.25rem] space-y-2">

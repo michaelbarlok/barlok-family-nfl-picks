@@ -364,7 +364,7 @@ function Available({ league, pool, onPicked }: { league: League; pool: PoolPlaye
             </button>
           ))}
         </div>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search players" aria-label="Search players"
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search" aria-label="Search players"
           className="flex-1 min-w-[120px] h-8 px-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[16px] sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-fantasy-500/40" />
         <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team"
           className="h-8 px-1.5 rounded-lg bg-zinc-900 border border-white/[0.08] text-xs text-zinc-200">

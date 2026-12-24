@@ -115,7 +115,7 @@ export function ResultsLine({ board }: { board: Board }) {
 }
 
 /** For the bowl admin: bring in the latest scores now. (The results job also does it every 10 minutes while games are on.) */
-export function UpdateResults({ onDone }: { onDone: () => void }) {
+export function UpdateResults({ onDone, compact = false }: { onDone: () => void; compact?: boolean }) {
   const { isAdmin, token } = useBowlAuth()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -141,8 +141,11 @@ export function UpdateResults({ onDone }: { onDone: () => void }) {
   }
   return (
     <button onClick={pull} disabled={busy}
-      className="press shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950 hover:brightness-110 disabled:opacity-50 transition">
-      <span aria-hidden="true">↻</span>{busy ? 'Updating…' : 'Update results'}
+      aria-label="Update results"
+      className={compact
+        ? 'press shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-yellow-500 hover:text-yellow-400 disabled:opacity-50 transition'
+        : 'press shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950 hover:brightness-110 disabled:opacity-50 transition'}>
+      <span aria-hidden="true">↻</span>{busy ? 'Updating…' : compact ? 'Update' : 'Update results'}
     </button>
   )
 }
@@ -192,26 +195,11 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; label: string
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex p-0.5 rounded-full bg-white/[0.05] border border-white/[0.08]">
+    <div role="tablist" aria-label={label} className="flex sm:max-w-xl p-0.5 rounded-full bg-white/[0.05] border border-white/[0.08]">
       {options.map(o => (
         <button key={o.key} role="tab" aria-selected={value === o.key} onClick={() => onChange(o.key)}
           className={`flex-1 px-3 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition ${value === o.key ? 'bg-gradient-to-b from-yellow-400 to-yellow-600 text-zinc-950' : 'text-zinc-400 hover:text-white'}`}>
           {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export function Chips<T extends string>({ value, options, onChange, label }: {
-  value: T; options: { key: T; label: string; count?: number }[]; onChange: (v: T) => void; label: string
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
-      {options.map(o => (
-        <button key={o.key} aria-pressed={value === o.key} onClick={() => onChange(o.key)}
-          className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${value === o.key ? 'bg-white/[0.12] border-white/[0.2] text-white' : 'border-white/[0.06] text-zinc-400 hover:text-zinc-200'}`}>
-          {o.label}{o.count !== undefined && <span className="text-zinc-500 ml-1">{o.count}</span>}
         </button>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getTeam } from '@/lib/nflTeams'
-import { shortName } from '@/lib/displayName'
+import { shortName, shortNames } from '@/lib/displayName'
 import { leaderOf, type LiveGame } from '@/lib/liveScores'
 import FieldStrip from '@/components/FieldStrip'
 import PlayFlash from '@/components/PlayFlash'
@@ -115,69 +115,38 @@ export default function GamesView({ games, users, pickOf, bestOf, meId, live, ev
   }, [follow, meId, games, pickOf])
 
   const followed = players.find(p => p.id === follow)
+  const names = useMemo(() => shortNames(users), [users])
 
   return (
     <div>
-      {/* Follow a player — only meaningful while picks are showing */}
-      {showPicks && (
-      <div className="mb-3">
-        <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Follow a player</p>
-        <div className="-mx-3 px-3 sm:mx-0 sm:px-0 flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {[...players].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.name.localeCompare(b.name))).map(p => {
-            const on = follow === p.id
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setFollow(on ? null : p.id)}
-                aria-pressed={on}
-                className={`press shrink-0 flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full border text-xs font-medium transition ${
-                  on ? 'bg-blue-500/20 border-blue-400/50 text-blue-200' : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Avatar name={p.name} url={p.avatar_url} size={20} />
-                {p.id === meId ? 'You' : shortName(p.name)}
-              </button>
-            )
-          })}
-        </div>
-        {followed && (
-          <p className="text-[11px] text-slate-400 mt-1.5">
-            Following <span className="text-blue-300 font-medium">{followed.id === meId ? 'you' : shortName(followed.name)}</span>
-            {agreement && <> · on your side for {agreement.same} of {agreement.both} games</>}
-          </p>
+      {/* Follow a player, sort, and the picks switch — one row. */}
+      <div className="flex items-center gap-2 mb-3">
+        {showPicks && (
+          <PillSelect label="Follow a player" value={follow ?? ''} on={!!follow} onChange={v => setFollow(v || null)}
+            options={[['', 'Follow…'], ...[...players].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.name.localeCompare(b.name))).map(p => [p.id, p.id === meId ? 'You' : names.get(p.id)!] as [string, string])]} />
         )}
-      </div>
-      )}
-
-      {/* Sort, and the picks switch */}
-      <div className="flex flex-wrap items-center gap-1 mb-4">
-        <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mr-1">Sort</span>
-        {([['kickoff', 'Kickoff'], ['split', 'Closest split'], ['live', 'Live first']] as const).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setSortBy(k)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
-              sortBy === k ? 'bg-white/[0.10] text-white' : 'text-slate-500 hover:text-slate-300'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+        <PillSelect label="Sort" value={sortBy} on={false} onChange={v => setSortBy(v as SortBy)}
+          options={[['kickoff', 'By kickoff'], ['split', 'Closest split'], ['live', 'Live first']]} />
         <button
           type="button"
           role="switch"
           aria-checked={showPicks}
+          aria-label="Show picks"
           onClick={toggleShowPicks}
-          className="ml-auto flex items-center gap-2 text-[11px] font-medium text-slate-400 hover:text-slate-200 transition"
+          className="ml-auto shrink-0 flex items-center gap-2 h-8 text-xs font-medium text-slate-400 hover:text-slate-200 transition"
         >
-          Show picks
+          Picks
           <span className={`relative w-8 h-[18px] rounded-full transition-colors ${showPicks ? 'bg-blue-500' : 'bg-white/[0.12]'}`}>
             <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${showPicks ? 'left-[16px]' : 'left-[2px]'}`} />
           </span>
         </button>
       </div>
+      {showPicks && followed && (
+        <p className="text-[11px] text-slate-400 -mt-1 mb-3">
+          Following <span className="text-blue-300 font-medium">{followed.id === meId ? 'you' : names.get(followed.id)}</span>
+          {agreement && <> · on your side for {agreement.same} of {agreement.both} games</>}
+        </p>
+      )}
 
       {/* Without picks the cards differ a lot in height (live ones carry the
           field), so don't stretch short ones to fill the row. */}
@@ -197,6 +166,23 @@ export default function GamesView({ games, users, pickOf, bestOf, meId, live, ev
         ))}
       </div>
     </div>
+  )
+}
+
+/** A small dropdown that reads as a pill. */
+export function PillSelect({ label, value, options, onChange, on }: {
+  label: string; value: string; options: [string, string][]; onChange: (v: string) => void
+  /** Something other than the default is chosen. */
+  on: boolean
+}) {
+  return (
+    <span className="relative min-w-0">
+      <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}
+        className={`appearance-none h-8 max-w-full pl-3 pr-7 rounded-full border text-xs font-semibold truncate focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${on ? 'bg-[#1b2740] border-blue-400/50 text-blue-200' : 'bg-[#161c29] border-white/[0.10] text-slate-200'}`}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-slate-400">▼</span>
+    </span>
   )
 }
 

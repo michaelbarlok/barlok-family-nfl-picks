@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useSeason } from '@/lib/season'
 import { fetchAllRows } from '@/lib/fetchAll'
 import { buildDigest, seasonLeadText, weeksToGo, BEST3_SWEEP_LINE, NO_PICKS_NOTE, type Digest, type DigestPlayer } from '@/lib/weeklyDigest'
-import { shortName } from '@/lib/displayName'
+import { shortNames } from '@/lib/displayName'
 import Nav from '@/components/Nav'
 
 interface Player { id: string; name: string; avatar_url: string | null }
@@ -69,9 +69,10 @@ export default function RecapPage() {
 
       if (!week) { setDigest(null); setError('No week has finished yet.'); return }
 
+      const names = shortNames(roster)
       setDigest(buildDigest({
         week, season,
-        users: roster.map(u => ({ id: u.id, name: u.name })),
+        users: roster.map(u => ({ id: u.id, name: names.get(u.id) ?? u.name })),
         games: games ?? [],
         picks,
         threeBests: threeBests ?? [],
@@ -182,7 +183,7 @@ export default function RecapPage() {
                   <span className="flex items-center gap-2 min-w-0">
                     <Avatar id={p.id} name={p.name} size="w-7 h-7" />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium text-white truncate">{shortName(p.name)}{p.perfect ? ' 🏆' : ''}</span>
+                      <span className="block text-sm font-medium text-white truncate">{p.name}{p.perfect ? ' 🏆' : ''}</span>
                       {!p.played && <span className="block text-[10px] text-slate-500 leading-tight">no picks*</span>}
                     </span>
                   </span>

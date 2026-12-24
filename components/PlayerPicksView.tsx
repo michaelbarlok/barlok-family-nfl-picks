@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NFL_TEAMS } from '@/lib/nflTeams'
-import { shortName } from '@/lib/displayName'
+import { shortNames } from '@/lib/displayName'
 import type { LiveGame } from '@/lib/liveScores'
 
 /*
@@ -54,6 +54,7 @@ export default function PlayerPicksView({ users, games, pickOf, bestOf, meId, li
   recordOf: (userId: string) => PlayerRecord
   formatKickoff: (iso: string) => string
 }) {
+  const names = shortNames(users)
   const ordered = [...users.filter(u => u.id === meId), ...users.filter(u => u.id !== meId)]
   const [selected, setSelected] = useState<string>(ordered[0]?.id ?? '')
   const who = ordered.find(u => u.id === selected) ?? ordered[0]
@@ -68,7 +69,7 @@ export default function PlayerPicksView({ users, games, pickOf, bestOf, meId, li
           <button key={u.id} type="button" role="tab" aria-selected={u.id === who.id} onClick={() => setSelected(u.id)}
             className={`press shrink-0 flex flex-col items-center gap-1 w-14 py-1.5 rounded-xl transition ${u.id === who.id ? 'bg-blue-500/15 ring-1 ring-blue-500/50' : 'hover:bg-white/[0.04]'}`}>
             <Face user={u} size={34} />
-            <span className={`text-[10px] truncate max-w-[52px] ${u.id === who.id ? 'text-blue-200 font-semibold' : 'text-slate-400'}`}>{u.id === meId ? 'You' : shortName(u.name)}</span>
+            <span className={`text-[10px] truncate max-w-[52px] ${u.id === who.id ? 'text-blue-200 font-semibold' : 'text-slate-400'}`}>{u.id === meId ? 'You' : names.get(u.id)}</span>
           </button>
         ))}
       </div>
@@ -77,7 +78,7 @@ export default function PlayerPicksView({ users, games, pickOf, bestOf, meId, li
         <div className="flex items-center gap-3">
           <Face user={who} size={46} />
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-bold text-white truncate">{who.name}</p>
+            <p className="text-lg font-bold text-white truncate">{names.get(who.id)}</p>
             <p className="text-xs text-slate-400">Season {rec(r.totalW, r.totalL, r.totalT)}</p>
           </div>
         </div>

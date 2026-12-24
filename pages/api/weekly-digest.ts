@@ -6,6 +6,7 @@ import { getCurrentSeason } from '@/lib/season'
 import { isAuthorized, getAuthUser } from '@/lib/apiAuth'
 import { isValidOrigin } from '@/lib/validation'
 import { fetchAllRows } from '@/lib/fetchAll'
+import { shortNames } from '@/lib/displayName'
 import { buildDigest, nameList as names, seasonLeadText, weeksToGo, BEST3_SWEEP_LINE, NO_PICKS_NOTE, type Digest } from '@/lib/weeklyDigest'
 import { sendPush, pushConfigured } from '@/lib/push'
 
@@ -85,9 +86,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ season, week: null, message: 'No week has finished yet.' })
     }
 
+    const shown = shortNames((users ?? []).map(u => ({ id: u.id, name: u.name })))
     const digest = buildDigest({
       week, season,
-      users: (users ?? []).map(u => ({ id: u.id, name: u.name })),
+      users: (users ?? []).map(u => ({ id: u.id, name: shown.get(u.id) ?? u.name })),
       games: allGames,
       picks,
       threeBests: threeBests ?? [],

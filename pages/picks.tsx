@@ -516,11 +516,12 @@ export default function PicksPage() {
       const score = scoreOf(team)
       const hasBall = isLive && liveG?.possession === team
       return (
+        <div className="relative min-w-0">
         <button
           type="button"
           onClick={() => handlePickChange(game.id, team)}
           disabled={isLocked}
-          className={`press relative min-w-0 flex items-center gap-2 sm:gap-3 py-2 pl-2.5 pr-3 sm:px-4 rounded-xl border-2 transition-all text-left ${teamBtnClass(team)}`}
+          className={`press relative w-full h-full min-w-0 flex items-center gap-2 sm:gap-3 py-2 pl-2.5 pr-3 sm:px-4 rounded-xl border-2 transition-all text-left ${teamBtnClass(team)}`}
         >
           <img
             src={t.logo} alt={team}
@@ -550,6 +551,27 @@ export default function PicksPage() {
           </div>
           <span className="absolute top-1 right-1.5 leading-none">{resultIcon(team)}</span>
         </button>
+        {/* Best Pick: on the team you picked, while picking — pick a team, then star it. */}
+        {canStar && pickedTeam === team && (
+          <button
+            type="button"
+            onClick={() => toggleBestPick(game.id)}
+            disabled={starDisabled}
+            aria-pressed={isStarred}
+            aria-label={`Best Pick: ${t.name || team}`}
+            title={isStarred ? 'Remove best pick' : bestPicks.size >= MAX_BEST_PICKS ? `All ${MAX_BEST_PICKS} Best Picks are used` : 'Mark as best pick'}
+            className="press absolute bottom-0 right-0 pl-3 pt-2 pr-1.5 pb-1.5 disabled:cursor-not-allowed"
+          >
+            <span className={`flex items-center gap-1 h-[22px] px-2 rounded-full border text-[10px] font-bold leading-none transition-colors ${
+              isStarred ? 'bg-amber-500/25 border-amber-400/60 text-amber-300'
+              : starDisabled ? 'border-white/[0.06] text-slate-600'
+              : 'bg-white/[0.06] border-white/[0.16] text-slate-200'
+            }`}>
+              <span aria-hidden="true">{isStarred ? '★' : '☆'}</span>Best
+            </span>
+          </button>
+        )}
+        </div>
       )
     }
 
@@ -621,30 +643,6 @@ export default function PicksPage() {
               </p>
             )}
           </div>
-        )}
-
-        {/* Best Pick: a strip along the bottom of the card while picking — pick a team, then star it. */}
-        {!isLocked && (
-          <button
-            type="button"
-            onClick={() => toggleBestPick(game.id)}
-            disabled={starDisabled}
-            aria-pressed={isStarred}
-            title={!canStar ? 'Pick a team first' : isStarred ? 'Remove best pick' : bestPicks.size >= MAX_BEST_PICKS ? 'Already selected 3' : 'Mark as best pick'}
-            className={`press w-full flex items-center justify-center gap-1.5 py-2 text-xs font-semibold border-t transition-colors ${
-              isStarred ? 'bg-amber-500/[0.12] border-amber-500/25 text-amber-400'
-              : starDisabled ? 'border-white/[0.05] text-slate-600 cursor-not-allowed'
-              : 'border-white/[0.06] text-slate-400 hover:bg-amber-500/[0.06] hover:text-amber-400'
-            }`}
-          >
-            <span className={isStarred ? 'transition-transform scale-110' : ''}>{isStarred ? '⭐' : '☆'}</span>
-            <span>Best Pick</span>
-            {(!canStar || isStarred || bestPicks.size >= MAX_BEST_PICKS) && (
-              <span className={`font-medium ${isStarred ? 'text-amber-400/70' : 'text-slate-500'}`}>
-                {!canStar ? '· pick a team first' : isStarred ? `· ${bestPicks.size} of ${MAX_BEST_PICKS} used` : `· all ${MAX_BEST_PICKS} used`}
-              </span>
-            )}
-          </button>
         )}
       </div>
     )

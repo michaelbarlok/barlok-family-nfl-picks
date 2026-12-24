@@ -34,6 +34,8 @@ export function shortNames(people: { id: string; name: string }[]): Map<string, 
   const initialed = (name: string) => {
     const last = name.trim().split(/\s+/).pop() ?? ''
     const short = shortName(name)
+    // Joe Barlok Sr and Joe Barlok Jr: the suffix is what tells them apart.
+    if (SUFFIXES.has(last.toLowerCase()) && !short.endsWith(last)) return `${short} ${last}`
     return short === name.trim() || !last ? short : `${short} ${last[0].toUpperCase()}.`
   }
   const tally = (of: (n: string) => string) => {

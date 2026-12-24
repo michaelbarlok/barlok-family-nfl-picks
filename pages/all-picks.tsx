@@ -6,13 +6,14 @@ import { useSeason } from '@/lib/season'
 import { MAX_BEST_PICKS } from '@/lib/constants'
 import { parseUTC, computeLockTime, formatLockTime, formatKickoff } from '@/lib/lockTime'
 import { NFL_TEAMS } from '@/lib/nflTeams'
-import { computeRecords } from '@/lib/computeStandings'
+import { assignRanks, computeRecords, recordSort } from '@/lib/computeStandings'
 import { fetchAllRows } from '@/lib/fetchAll'
-import { shortName } from '@/lib/displayName'
+import { shortNames } from '@/lib/displayName'
 import Nav from '@/components/Nav'
 import WeekNavigator from '@/components/WeekNavigator'
 import SeasonSelector from '@/components/SeasonSelector'
-import GamesView from '@/components/GamesView'
+import GamesView, { PillSelect } from '@/components/GamesView'
+import PicksGrid from '@/components/PicksGrid'
 import PlayerPicksView from '@/components/PlayerPicksView'
 import { useLiveScores } from '@/lib/useLiveScores'
 import { useLiveEvents } from '@/lib/useLiveEvents'
@@ -248,10 +249,6 @@ export default function AllPicksPage() {
     threeBestLookup.set(tb.user_id, new Set([tb.pick_1, tb.pick_2, tb.pick_3].filter(Boolean)))
   })
 
-  // Build game result lookup: gameId -> winning_team
-  const gameResultLookup = new Map<string, string | null>()
-  games.forEach(g => gameResultLookup.set(g.id, g.winning_team))
-
   // Compute records via the shared module, over every week up to the selected
   // one so totals don't include future weeks.
   //
@@ -305,16 +302,53 @@ export default function AllPicksPage() {
     }
   }
 
+  // Once picks are out: the views, and which games to show.
+  const revealed = isLocked && !picksLoading && !!allPicksData && allPicksData.users.length > 0 && !!view
+  // The table fills the screen and is the only thing that scrolls. On a short
+  // screen (a phone sideways) the page scrolls once to bring it up.
+  const fit = revealed && view === 'table' && shownGames.length > 0
+  const names = shortNames(allPicksData?.users ?? [])
+  const statusNames = shortNames(submissionStatus.map(s => ({ id: s.userId, name: s.name })))
+  // The table's columns: you, then everyone by their place after this week.
+  const standing = (allPicksData?.users ?? []).flatMap(u => {
+    const r = recordsWithBest3?.get(u.id)
+    return r ? [{ u, r }] : []
+  }).sort((a, b) => recordSort(a.r, b.r) || a.u.name.localeCompare(b.u.name))
+  const places = assignRanks(standing, x => x.r)
+  const columns = standing
+    .map(({ u, r }, i) => ({ id: u.id, name: names.get(u.id) ?? u.name, avatar_url: u.avatar_url, rank: r.wins + r.losses + r.ties > 0 ? places[i].rank : null, isTied: places[i].isTied }))
+    .sort((a, b) => Number(b.id === user.id) - Number(a.id === user.id))
+
   return (
-    <div className="min-h-screen bg-surface pb-page">
+    <div className={fit ? 'h-[100dvh] overflow-hidden flex flex-col bg-surface [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-screen [@media(max-height:500px)]:overflow-visible' : 'min-h-screen bg-surface pb-page'}>
       <Nav containerClassName="max-w-4xl xl:max-w-[1500px]" />
 
-      <main className="max-w-4xl xl:max-w-[1500px] mx-auto px-3 sm:px-4 py-6 animate-fade-in">
-        <div className="mb-4">
-          <h1 className="text-xl font-bold text-white">All Picks</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {season} season{selectedWeek ? ` · Week ${selectedWeek}` : ''}{selectedWeek && !isLocked ? ' · everyone’s picks show when the week locks' : ''}
-          </p>
+      <main className={`w-full max-w-4xl xl:max-w-[1500px] mx-auto px-3 sm:px-4 pt-4 animate-fade-in ${fit ? 'flex-1 min-h-0 flex flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-4' : 'pb-6'}`}>
+        <div className="mb-3">
+          <div className="flex items-center gap-2 min-h-[32px]">
+            <h1 className="text-xl font-bold text-white mr-auto whitespace-nowrap">All Picks</h1>
+            {revealed && view !== 'player' && (
+              <>
+                {/* Games on right now: one tap to just those, and back. */}
+                {(liveCount > 0 || show === 'live') && (
+                  <button type="button" aria-pressed={show === 'live'} onClick={() => setShow(show === 'live' ? 'all' : 'live')}
+                    className={`press shrink-0 h-8 inline-flex items-center gap-1.5 px-3 rounded-full border text-xs font-semibold ${show === 'live' ? 'bg-red-500/20 border-red-500/50 text-red-200' : 'border-red-500/30 text-red-300'}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />{liveCount} live
+                  </button>
+                )}
+                <PillSelect label="Show" value={show} on={show !== 'all'} onChange={v => setShow(v as Show)}
+                  options={[
+                    ['all', `All games (${games.length})`],
+                    ...(liveCount || show === 'live' ? [['live', `Live now (${liveCount})`] as [string, string]] : []),
+                    ['upcoming', `Still to play (${games.filter(g => !g.winning_team).length})`],
+                    ['final', `Final (${games.filter(g => !!g.winning_team).length})`],
+                  ]} />
+              </>
+            )}
+          </div>
+          {selectedWeek && !isLocked && (
+            <p className="text-sm text-slate-500 mt-0.5">Everyone’s picks show when the week locks.</p>
+          )}
         </div>
 
         {/* Week selector */}
@@ -327,39 +361,22 @@ export default function AllPicksPage() {
         />
 
         {/* Games / Table / By player — only once picks are revealed */}
-        {isLocked && !picksLoading && allPicksData && allPicksData.users.length > 0 && view && (
-          <div className="mb-4 space-y-2.5">
-            <div className="flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06]" role="tablist" aria-label="View">
-              {([['games', 'Games'], ['table', 'Table'], ['player', 'By player']] as const).map(([v, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v}
-                  onClick={() => chooseView(v)}
-                  className={`flex-1 px-3 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition ${
-                    view === v ? 'bg-gradient-to-b from-blue-500 to-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {view !== 'player' && (
-              <div role="group" aria-label="Show" className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3">
-                {([
-                  ['all', 'All games', games.length],
-                  ...(liveCount || show === 'live' ? [['live', '🔴 Live', liveCount] as const] : []),
-                  ['upcoming', 'Still to play', games.filter(g => !g.winning_team).length],
-                  ['final', 'Final', games.filter(g => !!g.winning_team).length],
-                ] as const).map(([k, label, count]) => (
-                  <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k as Show)}
-                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${show === k ? 'bg-white/[0.12] border-white/[0.2] text-white' : 'border-white/[0.06] text-slate-400 hover:text-slate-200'}`}>
-                    {label}<span className="text-slate-500 ml-1">{count}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+        {revealed && (
+          <div className="-mt-2 mb-3 sm:max-w-xl flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06]" role="tablist" aria-label="View">
+            {([['games', 'Games'], ['table', 'Table'], ['player', 'By player']] as const).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => chooseView(v)}
+                className={`flex-1 px-3 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition ${
+                  view === v ? 'bg-gradient-to-b from-blue-500 to-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
 
@@ -423,7 +440,7 @@ export default function AllPicksPage() {
                             </svg>
                           )}
                         </div>
-                        <span className="text-sm text-slate-300">{s.name}</span>
+                        <span className="text-sm text-slate-300">{statusNames.get(s.userId)}</span>
                       </div>
                       {/* Always show both counts, for everyone. Progress is not
                           secret — only the picks themselves are. */}
@@ -466,183 +483,20 @@ export default function AllPicksPage() {
             events={events}
             formatKickoff={formatKickoff}
           />
-        ) : allPicksData && allPicksData.users.length > 0 ? (() => {
-          // Density tuning: shrink cell font + game column as user count grows,
-          // so 18-20 users still fit on a 360px phone without sideways scroll.
-          const userCount = allPicksData.users.length
-          const dense = userCount >= 15
-          const veryDense = userCount >= 18
-          const gameColCls = veryDense ? 'w-[42px]' : dense ? 'w-[46px]' : 'w-[52px]'
-          // The phone sizes stay exactly as they were; the breakpoints spend the
-          // room a desktop actually has, which was the whole complaint — 8.5px
-          // type and three-letter names inside 830px on a 1800px screen.
-          const cellTextCls = `${veryDense ? 'text-[8.5px]' : dense ? 'text-[9px]' : 'text-[10px]'} sm:text-[11px] lg:text-[13px]`
-          const headerTextCls = `${veryDense ? 'text-[8px]' : dense ? 'text-[8.5px]' : 'text-[9px]'} sm:text-[10px] lg:text-[11px]`
-          const headerNameMax = veryDense ? 3 : 4
-
-          // The column header, repeated under the games so the summary numbers
-          // still have names attached after a long scroll.
-          const headerRow = (key: string) => (
-            <tr key={key} className="bg-white/[0.03] border-y border-white/[0.06]">
-              <th className={`px-1 xl:px-3 py-1.5 lg:py-2 text-left font-semibold text-slate-500 uppercase tracking-wider ${headerTextCls}`}>
-                Game
-              </th>
-              {allPicksData!.users.map(u => (
-                <th
-                  key={u.id}
-                  className={`px-0 xl:px-1 py-1.5 lg:py-2 text-center font-semibold text-slate-400 uppercase tracking-tight xl:tracking-normal xl:normal-case ${headerTextCls}`}
-                  title={u.name}
-                >
-                  <span className="xl:hidden truncate block">{shortName(u.name).slice(0, headerNameMax)}</span>
-                  <span className="hidden xl:flex flex-col items-center gap-1">
-                    {u.avatar_url
-                      ? <img src={u.avatar_url} alt="" className="w-6 h-6 rounded-full object-cover border border-white/[0.08]" />
-                      : <span className="w-6 h-6 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-[10px] font-bold text-white">
-                          {u.name.charAt(0)}
-                        </span>}
-                    <span className="text-slate-300 font-semibold truncate max-w-full">{shortName(u.name)}</span>
-                  </span>
-                </th>
-              ))}
-            </tr>
-          )
-          return (
-          <>
-          {/* ── COMPACT GRID — all users, all games, no horizontal scroll ── */}
-          <p className="text-[10px] lg:text-xs text-slate-600 mb-2">⭐ = Best 3 (amber) · <span className="text-emerald-400">green</span> = win · <span className="text-red-400">red</span> = loss</p>
-          <div className="glass-card rounded-2xl overflow-hidden">
-            <table className="w-full text-xs table-fixed">
-                <colgroup>
-                  <col className={`${gameColCls} xl:w-[110px]`} />
-                  {allPicksData.users.map(u => <col key={u.id} />)}
-                </colgroup>
-                <thead>{headerRow('top')}</thead>
-                <tbody>
-                  {shownGames.map(game => {
-                    const hasScore = game.away_score != null && game.home_score != null
-                    const awayWon = game.winning_team === game.away_team
-                    const homeWon = game.winning_team === game.home_team
-                    const isTieGame = game.winning_team === 'TIE'
-                    return (
-                      <tr
-                        key={game.id}
-                        // Tracking one row across fifteen columns is the hard
-                        // part of a grid this wide; a hover band does most of
-                        // the work a ruler would.
-                        className="border-b border-white/[0.04] lg:hover:bg-white/[0.03] transition-colors"
-                      >
-                        {/* Game column: away / home abbreviations stacked, no logos */}
-                        <td className="px-1 xl:px-3 py-1 lg:py-1.5 align-middle">
-                          <div className="flex flex-col leading-tight">
-                            <span className={`font-bold tabular-nums ${cellTextCls} ${awayWon ? 'text-white' : isTieGame ? 'text-slate-400' : hasScore ? 'text-slate-500' : 'text-slate-300'}`}>
-                              {game.away_team}{hasScore && <span className="text-slate-600 font-normal ml-0.5">{game.away_score}</span>}
-                            </span>
-                            <span className={`font-bold tabular-nums ${cellTextCls} ${homeWon ? 'text-white' : isTieGame ? 'text-slate-400' : hasScore ? 'text-slate-500' : 'text-slate-300'}`}>
-                              {game.home_team}{hasScore && <span className="text-slate-600 font-normal ml-0.5">{game.home_score}</span>}
-                            </span>
-                          </div>
-                        </td>
-                        {allPicksData.users.map(u => {
-                          const picked = picksLookup.get(`${u.id}-${game.id}`)
-                          const bestSet = threeBestLookup.get(u.id)
-                          const isBest = !!(picked && bestSet?.has(picked))
-                          const winner = gameResultLookup.get(game.id)
-                          const isTie = winner === 'TIE'
-                          const isWin = !!(picked && winner && !isTie && picked === winner)
-                          const isLoss = !!(picked && winner && !isTie && picked !== winner)
-                          const colorClass =
-                            !picked ? 'text-slate-700'
-                            : isTie ? 'text-slate-400'
-                            : isWin ? 'text-emerald-400'
-                            : isLoss ? 'text-red-400'
-                            : 'text-slate-300'
-                          return (
-                            <td
-                              key={u.id}
-                              className={`px-0 xl:px-1.5 py-1 lg:py-1.5 text-center align-middle xl:border-l xl:border-white/[0.04] ${
-                                isBest ? 'bg-amber-500/[0.08] xl:bg-transparent' : ''
-                              }`}
-                            >
-                              {/* Below lg this is bare coloured text, as before.
-                                  On a wide row a tinted chip is far easier to
-                                  scan than 9px of colour, and the Best 3 marker
-                                  moves to a ring so the two can coexist. */}
-                              <span
-                                className={`font-bold tabular-nums leading-none ${cellTextCls} ${colorClass} xl:inline-flex xl:items-center xl:justify-center xl:min-w-[46px] xl:px-2 xl:py-1 xl:rounded-md ${
-                                  isWin ? 'xl:bg-emerald-500/10' : isLoss ? 'xl:bg-red-500/10' : isTie ? 'xl:bg-white/[0.06]' : ''
-                                } ${isBest ? 'xl:ring-1 xl:ring-amber-500/50 xl:bg-amber-500/[0.10]' : ''}`}
-                              >
-                                {picked || '\u00B7'}
-                              </span>
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    )
-                  })}
-                  {/* Compact record summary rows */}
-                  {(() => {
-                    const userRecords = allPicksData.users.map(u => computeRecordsForRow(u.id))
-                    type RowKey = 'prior' | 'week' | 'total'
-                    const rows: Array<{ label: string; key: RowKey; emphasize?: boolean }> = [
-                      { label: 'Prior', key: 'prior' },
-                      { label: `Wk${selectedWeek}`, key: 'week' },
-                      { label: 'Total', key: 'total', emphasize: true },
-                    ]
-                    const renderRow = (
-                      r: { label: string; key: RowKey; emphasize?: boolean },
-                      pick: (rec: ReturnType<typeof computeRecordsForRow>) => { w: number; l: number; t: number },
-                      keyPrefix: string,
-                      totalColor: string,
-                    ) => (
-                      <tr key={`${keyPrefix}-${r.key}`} className="border-t border-white/[0.04] lg:hover:bg-white/[0.03] transition-colors">
-                        <td className={`px-1 xl:px-3 py-1 lg:py-1.5 font-medium text-slate-500 uppercase tracking-tight ${headerTextCls}`}>
-                          {r.label}
-                        </td>
-                        {userRecords.map((rec, i) => {
-                          const { w, l, t } = pick(rec)
-                          return (
-                            <td key={allPicksData!.users[i].id} className="px-0 xl:px-1.5 py-1 lg:py-1.5 text-center xl:border-l xl:border-white/[0.04]">
-                              <span className={`font-bold tabular-nums ${cellTextCls} ${r.emphasize ? totalColor : 'text-slate-300'}`}>
-                                {w}-{l}{t > 0 ? `-${t}` : ''}
-                              </span>
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    )
-                    return (
-                      <>
-                        {headerRow('summary')}
-                        <tr className="bg-white/[0.03]">
-                          <td colSpan={allPicksData.users.length + 1} className="px-2 xl:px-3 py-1 lg:py-1.5">
-                            <span className={`font-semibold text-slate-500 uppercase tracking-wider ${headerTextCls}`}>Overall</span>
-                          </td>
-                        </tr>
-                        {rows.map(r => renderRow(r, rec => ({
-                          w: r.key === 'prior' ? rec.priorW : r.key === 'week' ? rec.weekW : rec.totalW,
-                          l: r.key === 'prior' ? rec.priorL : r.key === 'week' ? rec.weekL : rec.totalL,
-                          t: r.key === 'prior' ? rec.priorT : r.key === 'week' ? rec.weekT : rec.totalT,
-                        }), 'ov', 'text-white'))}
-                        <tr className="bg-white/[0.03]">
-                          <td colSpan={allPicksData.users.length + 1} className="px-2 xl:px-3 py-1 lg:py-1.5">
-                            <span className={`font-semibold text-slate-500 uppercase tracking-wider ${headerTextCls}`}>Best 3</span>
-                          </td>
-                        </tr>
-                        {rows.map(r => renderRow(r, rec => ({
-                          w: r.key === 'prior' ? rec.priorB3W : r.key === 'week' ? rec.weekB3W : rec.totalB3W,
-                          l: r.key === 'prior' ? rec.priorB3L : r.key === 'week' ? rec.weekB3L : rec.totalB3L,
-                          t: r.key === 'prior' ? rec.priorB3T : r.key === 'week' ? rec.weekB3T : rec.totalB3T,
-                        }), 'b3', 'text-amber-400'))}
-                      </>
-                    )
-                  })()}
-                </tbody>
-              </table>
-          </div>
-          </>
-          )
-        })() : (
+        ) : allPicksData && allPicksData.users.length > 0 ? (
+          shownGames.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-8">{show === 'live' ? 'No games are on right now.' : 'No games match.'}</p>
+          ) : <PicksGrid
+            games={shownGames}
+            players={columns}
+            pickOf={(uid, gid) => picksLookup.get(`${uid}-${gid}`)}
+            bestOf={uid => threeBestLookup.get(uid)}
+            recordOf={computeRecordsForRow}
+            live={live.byGameId}
+            week={selectedWeek ?? 0}
+            meId={user.id}
+          />
+        ) : (
           <div className="glass-card rounded-2xl p-10 text-center">
             <p className="text-3xl mb-3">📅</p>
             <p className="text-white font-medium">No picks data</p>

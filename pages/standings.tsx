@@ -8,7 +8,7 @@ import {
   computeRecords, recordSort, assignRanks, isPerfectWeek, currentStreak, type WeekRecord as ComputedWeekRecord,
 } from '@/lib/computeStandings'
 import { fetchAllRows } from '@/lib/fetchAll'
-import { shortName } from '@/lib/displayName'
+import { shortNames } from '@/lib/displayName'
 import Nav from '@/components/Nav'
 import SeasonSelector, { type SeasonRow } from '@/components/SeasonSelector'
 
@@ -114,6 +114,9 @@ function StandingsSkeleton() {
     </div>
   )
 }
+
+/** Place, player, record, Best 3 — the same columns for the header and every row. */
+const ROW_GRID = 'grid grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_3.25rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_9rem_9rem] gap-x-1.5 sm:gap-x-2'
 
 export default function StandingsPage() {
   const router = useRouter()
@@ -317,6 +320,7 @@ export default function StandingsPage() {
 
   const hasScores = standings.some(s => s.totalPicks > 0)
   const throughWeek = Math.max(0, ...standings.flatMap(s => s.weekRecords.map(wr => wr.week)))
+  const names = shortNames(standings.map(s => ({ id: s.user.id, name: s.user.name })))
   const podiumStandings = standings.filter(s => s.totalPicks > 0).slice(0, 3)
 
   // Confetti: fire when the current user expands their own row and has a perfect week
@@ -338,7 +342,7 @@ export default function StandingsPage() {
       <Nav />
       <ConfettiLayer active={showConfetti} />
 
-      <main className="max-w-3xl mx-auto px-4 py-6 animate-fade-in">
+      <main className="max-w-3xl mx-auto px-3 sm:px-4 py-6 animate-fade-in">
         {loadError && (
           <div className="mb-5 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-start gap-3 animate-slide-up">
             <span className="text-xl">⚠️</span>
@@ -457,8 +461,8 @@ export default function StandingsPage() {
                               {s.user.name?.charAt(0).toUpperCase()}
                             </div>
                           )}
-                          <p className={`mt-2 text-sm font-semibold leading-tight break-words w-full ${isMe ? 'text-blue-400' : 'text-white'}`}>{shortName(s.user.name)}</p>
-                          <p className={`mt-1 font-extrabold tabular-nums leading-none ${raised ? 'text-2xl' : 'text-xl'} ${m.big}`}>
+                          <p className={`mt-2 text-sm font-semibold leading-tight break-words w-full ${isMe ? 'text-blue-400' : 'text-white'}`}>{names.get(s.user.id)}</p>
+                          <p className={`mt-1 font-extrabold tabular-nums leading-none whitespace-nowrap ${raised ? 'text-2xl max-[379px]:text-xl' : 'text-xl max-[379px]:text-lg'} max-[339px]:text-base ${m.big}`}>
                             {s.wins}&ndash;{s.losses}{s.ties > 0 ? `–${s.ties}` : ''}
                           </p>
                           <p className="mt-1 text-[11px] text-slate-500 tabular-nums">⭐ {s.bestWins}&ndash;{s.bestLosses}{s.isTied ? ' · tied' : ''}</p>
@@ -473,11 +477,11 @@ export default function StandingsPage() {
 
           <div className="glass-card rounded-2xl overflow-hidden">
             {/* Table header */}
-            <div className="grid grid-cols-12 px-4 py-3 bg-white/[0.03] border-b border-white/[0.06] text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              <div className="col-span-1 text-center">#</div>
-              <div className="col-span-5">Player</div>
-              <div className="col-span-3 text-center">Overall</div>
-              <div className="col-span-3 text-center">Best 3</div>
+            <div className={`${ROW_GRID} px-3 sm:px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06] text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider`}>
+              <div className="text-center">#</div>
+              <div>Player</div>
+              <div className="text-center">Overall</div>
+              <div className="text-center">Best 3</div>
             </div>
 
             {standings.map((s, idx) => {
@@ -493,6 +497,7 @@ export default function StandingsPage() {
               ][s.rank - 1] : null
               const isExpanded = expandedUserId === s.user.id
               const hasWeekData = s.weekRecords.length > 0
+              const perfectCount = s.weekRecords.filter(wr => isPerfectWeek(wr)).length
               // Level on record with the player just below, and ahead of them
               // only on the Best 3 tiebreaker — say so, like the bowl standings.
               const below = standings[idx + 1]
@@ -502,7 +507,7 @@ export default function StandingsPage() {
                 <div key={s.user.id}>
                   <div
                     onClick={() => hasWeekData && handleExpandRow(s.user.id, s.weekRecords)}
-                    className={`grid grid-cols-12 px-4 py-4 items-center border-b border-white/[0.04] last:border-0 transition-colors animate-slide-up ${
+                    className={`${ROW_GRID} px-3 sm:px-4 py-2.5 min-h-[60px] items-center border-b border-white/[0.04] last:border-0 transition-colors animate-slide-up ${
                       hasWeekData ? 'cursor-pointer' : ''
                     } ${
                       isMe
@@ -514,7 +519,7 @@ export default function StandingsPage() {
                     style={{ animationDelay: `${idx * 50}ms` }}
                   >
                     {/* Rank + change arrow */}
-                    <div className="col-span-1 text-center">
+                    <div className="text-center">
                       <div className="flex flex-col items-center">
                         {medal ? (
                           <span className="text-lg" title={s.isTied ? `Tied for ${s.rank}` : undefined}>{medal}</span>
@@ -534,94 +539,88 @@ export default function StandingsPage() {
                       </div>
                     </div>
 
-                    {/* Name + streak */}
-                    <div className="col-span-5">
-                      <div className="flex items-center gap-2">
-                        {s.user.avatar_url ? (
-                          <img src={s.user.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover border border-white/[0.08] shrink-0" />
-                        ) : (
-                          <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold border border-white/[0.08] ${
-                            isMe ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white' : 'bg-gradient-to-br from-slate-600 to-slate-700 text-slate-300'
-                          }`}>
-                            {s.user.name?.charAt(0).toUpperCase()}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <p className={`text-sm font-semibold leading-tight ${isMe ? 'text-blue-400' : 'text-white'}`}>
-                              {s.user.name}
-                            </p>
-                            {isMe && <span className="shrink-0 text-[9px] font-bold tracking-wider text-blue-300 bg-blue-500/15 px-1 py-0.5 rounded">YOU</span>}
-                            {s.winStreak >= 3 && (
-                              <span className="text-[10px] font-bold text-orange-400 bg-orange-500/10 px-1.5 py-0.5 rounded-full leading-none shrink-0" title={`${s.winStreak} correct in a row`}>
-                                🔥{s.winStreak}
-                              </span>
-                            )}
-                            {(() => {
-                              const perfectCount = s.weekRecords.filter(wr => isPerfectWeek(wr)).length
-                              if (perfectCount === 0) return null
-                              return (
-                                <span
-                                  className="text-[9px] font-semibold text-emerald-300/90 border border-emerald-500/30 px-1 py-px rounded leading-none shrink-0 whitespace-nowrap"
-                                  title={`${perfectCount} perfect week${perfectCount === 1 ? '' : 's'} — every game right`}
-                                >
-                                  {perfectCount === 1 ? 'Perfect' : `Perfect ×${perfectCount}`}
-                                </span>
-                              )
-                            })()}
-                            {hasWeekData && (
-                              <svg
-                                className={`w-3.5 h-3.5 text-slate-500 transition-transform shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
-                                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-                              >
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                              </svg>
-                            )}
-                          </div>
-                          {aheadOnBest && (
-                            <p className="text-[10px] font-medium text-amber-400/90 mt-0.5">Ahead on Best 3</p>
+                    {/* Name, then what's worth a badge — two lines, the same height for everyone */}
+                    <div className="flex items-center gap-2 min-w-0">
+                      {s.user.avatar_url ? (
+                        <img src={s.user.avatar_url} alt="" className="max-[349px]:hidden w-7 h-7 rounded-full object-cover border border-white/[0.08] shrink-0" />
+                      ) : (
+                        <div className={`max-[349px]:hidden w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold border border-white/[0.08] ${
+                          isMe ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white' : 'bg-gradient-to-br from-slate-600 to-slate-700 text-slate-300'
+                        }`}>
+                          {s.user.name?.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className={`text-sm font-semibold leading-5 truncate ${isMe ? 'text-blue-400' : 'text-white'}`}>{names.get(s.user.id)}</p>
+                          {/* On a phone the blue row says it; the name needs the room. */}
+                          {isMe && <span className="max-sm:sr-only shrink-0 text-[9px] font-bold tracking-wider text-blue-300 bg-blue-500/15 px-1 py-0.5 rounded leading-none">YOU</span>}
+                          {hasWeekData && (
+                            <svg
+                              className={`w-3.5 h-3.5 text-slate-500 transition-transform shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
+                              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
                           )}
-                          {winPct !== null && (
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <div className="w-12 h-1 bg-white/[0.06] rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full"
-                                  style={{ width: `${winPct}%` }}
-                                />
-                              </div>
-                              <p className="text-[11px] text-slate-500">{winPct}%</p>
-                            </div>
+                        </div>
+                        <div className="flex items-center gap-1 h-4 whitespace-nowrap">
+                          {s.winStreak >= 3 && (
+                            <span className="text-[10px] font-bold text-orange-400 bg-orange-500/10 px-1 sm:px-1.5 py-0.5 rounded-full leading-none shrink-0" title={`${s.winStreak} correct in a row`}>
+                              🔥{s.winStreak}
+                            </span>
+                          )}
+                          {perfectCount > 0 && (
+                            <span
+                              className="text-[9px] font-semibold text-emerald-300/90 border border-emerald-500/30 px-1 py-px rounded leading-none shrink-0"
+                              title={`${perfectCount} perfect week${perfectCount === 1 ? '' : 's'} — every game right`}
+                            >
+                              {perfectCount === 1 ? 'Perfect' : `Perfect ×${perfectCount}`}
+                            </span>
                           )}
                         </div>
                       </div>
                     </div>
 
                     {/* Overall W-L-T */}
-                    <div className="col-span-3 text-center">
+                    <div className="text-center whitespace-nowrap">
                       {s.totalPicks > 0 ? (
-                        <p className="text-sm font-bold text-white">
+                        <p className="text-sm font-bold text-white leading-5 tabular-nums">
                           <span className="text-emerald-400">{s.wins}</span>
                           <span className="text-slate-500 mx-0.5">&ndash;</span>
                           <span className="text-red-400">{s.losses}</span>
                           {s.ties > 0 && <><span className="text-slate-500 mx-0.5">&ndash;</span><span className="text-slate-400">{s.ties}</span></>}
                         </p>
                       ) : (
-                        <p className="text-sm text-slate-600">&mdash;</p>
+                        <p className="text-sm text-slate-600 leading-5">&mdash;</p>
                       )}
+                      <div className="flex items-center justify-center gap-2 h-4">
+                        {winPct !== null && (
+                          <>
+                            <span className="hidden sm:block w-12 h-1 bg-white/[0.06] rounded-full overflow-hidden">
+                              <span className="block h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full" style={{ width: `${winPct}%` }} />
+                            </span>
+                            <span className="text-[11px] text-slate-500 tabular-nums">{winPct}%</span>
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Best 3 W-L-T */}
-                    <div className="col-span-3 text-center">
+                    {/* Best 3 W-L-T — and, level on record with the next player, that this is what separates them */}
+                    <div className="text-center whitespace-nowrap">
                       {s.bestWins + s.bestLosses + s.bestTies > 0 ? (
-                        <p className="text-sm font-bold">
+                        <p className="text-sm font-bold leading-5 tabular-nums">
                           <span className="text-amber-400">{s.bestWins}</span>
                           <span className="text-slate-500 mx-0.5">&ndash;</span>
                           <span className="text-amber-600">{s.bestLosses}</span>
                           {s.bestTies > 0 && <><span className="text-slate-500 mx-0.5">&ndash;</span><span className="text-slate-400">{s.bestTies}</span></>}
                         </p>
                       ) : (
-                        <p className="text-sm text-slate-600">&mdash;</p>
+                        <p className="text-sm text-slate-600 leading-5">&mdash;</p>
                       )}
+                      <p className="h-4 text-[10px] font-medium text-amber-400/90 leading-4" title={aheadOnBest ? 'Ahead on Best 3' : undefined}>
+                        {aheadOnBest && <><span className="sm:hidden" aria-hidden="true">▲ </span><span className="max-sm:sr-only">Ahead on Best 3</span><span className="sm:hidden" aria-hidden="true">Ahead</span></>}
+                      </p>
                     </div>
                   </div>
 
@@ -674,7 +673,7 @@ export default function StandingsPage() {
             const byWeek = new Map<number, string[]>()
             for (const s of standings) {
               for (const wr of s.weekRecords) {
-                if (isPerfectWeek(wr)) byWeek.set(wr.week, [...(byWeek.get(wr.week) ?? []), shortName(s.user.name)])
+                if (isPerfectWeek(wr)) byWeek.set(wr.week, [...(byWeek.get(wr.week) ?? []), names.get(s.user.id) ?? s.user.name])
               }
             }
             if (!byWeek.size) return null

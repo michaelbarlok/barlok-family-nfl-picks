@@ -11,7 +11,6 @@ import NotificationSettings from '@/components/NotificationSettings'
 import { SHOW_INSTALL_EVENT } from '@/components/InstallPrompt'
 import { isStandalone } from '@/lib/pushClient'
 import { useTalkUnread } from '@/lib/useTalkUnread'
-import { useCurrentWeekLocked } from '@/lib/useCurrentWeekLocked'
 import { NflBowlsToggle } from '@/components/bowls/LeagueSwitch'
 
 const baseTabs = [
@@ -23,11 +22,10 @@ const baseTabs = [
   { label: 'Champions', icon: '👑', href: '/champions' },
 ]
 
-// Mobile shows Home, Talk, My Picks and one more on the bar; everything else
-// moves into the More sheet so the bar never gets denser than five slots.
-// That fourth slot follows the week: Standings while picks are open, All Picks
-// from lock until the next week is loaded — once picks are revealed, that's
-// what everyone is checking.
+// Mobile shows Home, All Picks, My Picks and Standings on the bar, always in
+// the same places; everything else moves into the More sheet so the bar never
+// gets denser than five slots. Talk is one tap away at the top of every page,
+// with its unread count.
 
 /** Badge text for a count: past nine it's "a lot", and the exact number is noise. */
 const badgeCount = (n: number) => (n > 9 ? '9+' : String(n))
@@ -72,15 +70,15 @@ export default function Nav({ pickStatus, containerClassName = 'max-w-3xl' }: Na
     ? [...baseTabs, { label: 'Admin', icon: '🔧', href: '/admin' }]
     : baseTabs
 
-  const weekLocked = useCurrentWeekLocked(season, !!user)
   const byHref = (href: string) => tabs.find(t => t.href === href)!
-  // Home | Talk | (My Picks) | Standings-or-All-Picks — the centre slot is
-  // rendered separately, so this is split either side of it.
-  const leftTabs = [byHref('/'), byHref('/talk')]
-  const rightTabs = [byHref(weekLocked ? '/all-picks' : '/standings')]
+  // Home | All Picks | (My Picks) | Standings — the centre slot is rendered
+  // separately, so this is split either side of it.
+  const leftTabs = [byHref('/'), byHref('/all-picks')]
+  const rightTabs = [byHref('/standings')]
   const onBar = new Set(['/picks', ...leftTabs.map(t => t.href), ...rightTabs.map(t => t.href)])
   const moreTabs = tabs.filter(t => !onBar.has(t.href))
-  const moreIsActive = moreTabs.some(t => router.pathname === t.href)
+  // Talk lights its own icon at the top.
+  const moreIsActive = moreTabs.some(t => t.href !== '/talk' && router.pathname === t.href)
 
   // A prompt that only appears on the two pages that pass a count is no prompt
   // at all — the point is to catch you from anywhere in the app. When the page
@@ -250,23 +248,38 @@ export default function Nav({ pickStatus, containerClassName = 'max-w-3xl' }: Na
       {/* Top bar — branding + settings */}
       <header ref={headerRef} className="sticky top-0 z-30 border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl safe-top">
         <div className={`${containerClassName} mx-auto px-4`}>
-          <div className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-2.5">
-              <img src="/logos/nfl.png" alt="NFL" className="w-8 h-8 object-contain shrink-0" />
-              <div>
-                <p className="font-semibold text-white text-sm leading-tight">Barlok Family NFL Picks</p>
-                <p className="text-[11px] text-slate-500">
-                  {pageLabel ? <><span className="text-slate-400">{pageLabel}</span> · </> : null}{season} Season
+          <div className="group flex items-center justify-between py-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src="/logos/nfl.png" alt="NFL" className="w-8 h-8 object-contain shrink-0 max-[349px]:group-has-[[role=group]]:hidden" />
+              <div className="min-w-0">
+                {/* On a phone, the switch between apps and Talk need the room: the short name then. */}
+                <p className="font-semibold text-white text-sm leading-tight truncate"><span className="max-sm:group-has-[[role=group]]:hidden">Barlok Family </span>NFL Picks</p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {pageLabel ? <><span className="text-slate-400">{pageLabel}</span><span className="max-sm:group-has-[[role=group]]:hidden"> · </span></> : null}<span className={pageLabel ? 'max-sm:group-has-[[role=group]]:hidden' : ''}>{season} Season</span>
                 </p>
               </div>
             </div>
+            <div className="ml-auto pl-2 flex items-center shrink-0">
             {/* NFL ⇄ Bowls, only for people in both pick'ems — renders nothing for anyone else. */}
-            {user && <NflBowlsToggle userId={user.id} className="ml-auto mr-2" />}
+            {user && <NflBowlsToggle userId={user.id} className="mr-1 sm:mr-2" />}
+            {/* Talk, on a phone: at the top of every page, with what's unread. (Wider screens have it in the tabs.) */}
             {user && (
-              <div className="relative" ref={menuRef}>
+              <Link href="/talk" aria-label={unreadTalk > 0 ? `Talk — ${unreadTalk} unread` : 'Talk'} aria-current={onTalk ? 'page' : undefined}
+                className={`sm:hidden relative shrink-0 w-9 h-9 flex items-center justify-center rounded-full transition ${onTalk ? 'bg-white/[0.10]' : 'active:bg-white/[0.06]'}`}>
+                <span className="text-xl leading-none" aria-hidden="true">💩</span>
+                {unreadTalk > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white border-2 border-surface">
+                    {badgeCount(unreadTalk)}
+                  </span>
+                )}
+              </Link>
+            )}
+            </div>
+            {user && (
+              <div className="relative shrink-0" ref={menuRef}>
                 <button
                   onClick={() => setShowMenu(prev => !prev)}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/[0.04] transition"
+                  className="flex items-center gap-2 px-1.5 sm:px-2.5 py-1.5 rounded-lg hover:bg-white/[0.04] transition"
                 >
                   <span className="text-sm text-slate-400 hidden sm:inline">{user.name}</span>
                   {user.avatar_url ? (
@@ -596,7 +609,6 @@ export default function Nav({ pickStatus, containerClassName = 'max-w-3xl' }: Na
               key={tab.href}
               tab={tab}
               isActive={router.pathname === tab.href}
-              badge={tab.href === '/talk' ? unreadTalk : 0}
             />
           ))}
 
@@ -666,26 +678,19 @@ export default function Nav({ pickStatus, containerClassName = 'max-w-3xl' }: Na
   )
 }
 
-function BottomTab({ tab, isActive, badge = 0 }: {
+function BottomTab({ tab, isActive }: {
   tab: { label: string; icon: string; href: string }
   isActive: boolean
-  badge?: number
 }) {
   return (
     <Link
       href={tab.href}
-      aria-label={badge > 0 ? `${tab.label} — ${badge} unread` : undefined}
       className={`relative flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-all min-w-0 ${
         isActive ? 'text-blue-400' : 'text-slate-500 active:text-slate-300'
       }`}
     >
       <span className={`relative text-lg leading-none transition-transform duration-200 ${isActive ? 'scale-110' : ''}`}>
         {tab.icon}
-        {badge > 0 && (
-          <span className="absolute -top-1.5 -right-3 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white border-2 border-surface">
-            {badgeCount(badge)}
-          </span>
-        )}
       </span>
       <span className="text-[10px] font-medium truncate w-full text-center">{tab.label}</span>
       <span

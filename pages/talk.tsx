@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { ADMIN_EMAIL } from '@/lib/constants'
 import { processImageFile, TALK_MAX_DIMENSION } from '@/lib/avatarUtils'
+import { shortNames } from '@/lib/displayName'
 import { REACTIONS, reactionEmoji, reactionLabel, sortReactions } from '@/lib/reactions'
 import {
   getPushState, getTalkEnabled, setTalkEnabled, refreshSubscription, type PushState,
@@ -671,6 +672,11 @@ export default function TalkPage() {
   }
   if (!user) return null
 
+  // Names on messages are short ones. Mentions still go by the full name: that's
+  // what's typed and matched.
+  const short = shortNames(players)
+  const shortByName = new Map(players.map(p => [p.name, short.get(p.id)!]))
+  const shown = (name: string) => shortByName.get(name) ?? name
   const mentionMatches = players
     .filter(p => p.id !== user.id && p.name.toLowerCase().includes(mentionQuery))
     .slice(0, 6)
@@ -846,7 +852,7 @@ export default function TalkPage() {
                   <div className={`max-w-[80%] sm:max-w-[70%] min-w-0 ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
                     {startsGroup && !mine && (
                       <span className="text-[11px] font-semibold text-slate-400 mb-1 px-1">
-                        {m.author_name}
+                        {shown(m.author_name)}
                         {tagged && <span className="ml-1.5 text-blue-400 font-medium">· tagged you</span>}
                       </span>
                     )}
@@ -901,7 +907,7 @@ export default function TalkPage() {
                               } py-1 pr-2 transition hover:opacity-80`}
                             >
                               <span className={`text-[11px] font-semibold ${mine ? 'text-white/90' : 'text-blue-300'}`}>
-                                {m.reply_to.author_name}
+                                {shown(m.reply_to.author_name)}
                               </span>
                               <span className={`text-[12px] leading-snug line-clamp-2 ${
                                 m.reply_to.deleted
@@ -940,7 +946,7 @@ export default function TalkPage() {
                             // where the rest of a message's actions are — one
                             // meaning per gesture.
                             onClick={e => { e.stopPropagation(); setReactorsFor(m.id) }}
-                            title={`${r.users.map(u => u.name).join(', ')} — ${reactionLabel(r.reaction)}`}
+                            title={`${r.users.map(u => shown(u.name)).join(', ')} — ${reactionLabel(r.reaction)}`}
                             className={`flex items-center gap-1 pl-1.5 pr-2 py-0.5 rounded-full border text-[11px] transition ${
                               r.mine
                                 ? 'bg-blue-500/20 border-blue-500/40 text-blue-200'
@@ -1066,7 +1072,7 @@ export default function TalkPage() {
                                 {u.name.charAt(0)}
                               </span>}
                           <span className="text-sm text-slate-200 truncate flex-1">
-                            {isMe ? 'You' : u.name}
+                            {isMe ? 'You' : shown(u.name)}
                           </span>
                           {/* Only your own reaction is yours to take back, so
                               only your own row does anything. */}
@@ -1113,7 +1119,7 @@ export default function TalkPage() {
           {replyTo && (
             <div className="flex items-center gap-2 mb-2 pl-2 pr-1 py-1.5 border-l-2 border-blue-400/70 bg-white/[0.04] rounded-r-lg">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold text-blue-300">Replying to {replyTo.author_name}</p>
+                <p className="text-[11px] font-semibold text-blue-300">Replying to {shown(replyTo.author_name)}</p>
                 <p className="text-[12px] text-slate-400 truncate">{replyTo.excerpt}</p>
               </div>
               <button

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import FantasyHeader, { Loading } from '@/components/fantasy/FantasyHeader'
 import { useLeague } from '@/components/fantasy/useLeague'
-import { MemberAvatar, NflLogo, NotFound, firstName } from '@/components/fantasy/ui'
+import { MemberAvatar, NflLogo, NotFound, RoundPoints, firstName } from '@/components/fantasy/ui'
 import { ROUND_LABEL, ROUND_ORDER, ROUND_SHORT, ptsText } from '@/lib/fantasy/rules'
 import type { FGame, League } from '@/components/fantasy/types'
 
@@ -83,7 +83,7 @@ function Standings({ league }: { league: League }) {
         {league.teams.map(t => (
           <li key={t.member_id}>
             <Link href={`/fantasy/teams#${t.member_id}`} data-team={t.member_id}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.05] ${t.member_id === league.me ? 'bg-fantasy-500/[0.08] ring-1 ring-inset ring-fantasy-400/30' : 'bg-white/[0.02]'}`}>
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.05] ${t.member_id === league.me ? 'bg-fantasy-500/[0.08] ring-1 ring-inset ring-fantasy-400/30' : 'bg-white/[0.02]'}`}>
               <span className={`w-6 text-center text-sm font-extrabold tabular-nums ${t.rank === 1 ? 'text-fantasy-400' : 'text-zinc-400'}`}>{t.tied ? 'T' : ''}{t.rank}</span>
               <MemberAvatar name={t.name} url={t.avatar_url} size={34} />
               <span className="flex-1 min-w-0">
@@ -91,13 +91,9 @@ function Standings({ league }: { league: League }) {
                 <span className="block text-[11px] text-zinc-500 truncate">
                   {t.alive} of 8 still alive{t.live ? <span className="text-red-400"> · {t.live} playing now</span> : ''}
                 </span>
-                {played.length > 0 && (
-                  <span className="block text-[10px] text-zinc-500 tabular-nums truncate mt-0.5">
-                    {played.map(r => `${ROUND_SHORT[r]} ${ptsText(t.byRound[r] ?? 0)}`).join(' · ')}
-                  </span>
-                )}
               </span>
               <span className="text-xl font-extrabold text-white tabular-nums shrink-0">{ptsText(t.total)}</span>
+              {played.length > 0 && <RoundPoints className="w-full pl-9" items={played.map(r => ({ label: ROUND_SHORT[r], value: ptsText(t.byRound[r] ?? 0) }))} />}
             </Link>
           </li>
         ))}

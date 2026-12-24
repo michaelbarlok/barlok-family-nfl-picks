@@ -67,4 +67,14 @@ export function MemberAvatar({ name, url, size = 28 }: { name: string; url: stri
   )
 }
 
-export const firstName = (name: string) => name.split(' ')[0]
+/** The league API already sends first names; "Mike B." (two Mikes) stays as is. */
+export const firstName = (name: string) => (/^\S+ \S\.$/.test(name) ? name : name.split(' ')[0])
+
+/** Points by round, all four always readable: equal columns, never cut short. */
+export function RoundPoints({ items, className = '' }: { items: { label: string; value: string }[]; className?: string }) {
+  return (
+    <span className={`grid grid-cols-4 gap-x-2 text-[10px] tabular-nums ${className}`} data-rounds>
+      {items.map(i => <span key={i.label} className="whitespace-nowrap text-zinc-500">{i.label} <span className="text-zinc-300">{i.value}</span></span>)}
+    </span>
+  )
+}

@@ -8,6 +8,17 @@ import { webFetch } from '@/lib/fantasy/http'
 import { totalPicks } from '@/lib/fantasy/rules'
 import { isPreviewStage } from '@/lib/fantasy/constants'
 import { loadSample, previewLeague, previewMine } from '@/lib/fantasy/preview'
+import { shownNames } from '@/lib/bowls/names'
+
+/** What the league sees: first names only, as in the Bowl Pick'em ("Mike B." when two share one). */
+function firstNames<T extends { members: { player_id: string; name: string }[]; teams: { member_id: string; name: string }[] }>(league: T): T {
+  const shown = shownNames(league.members.map(m => ({ id: m.player_id, name: m.name })))
+  return {
+    ...league,
+    members: league.members.map(m => ({ ...m, name: shown.get(m.player_id) ?? m.name })),
+    teams: league.teams.map(t => ({ ...t, name: shown.get(t.member_id) ?? t.name })),
+  }
+}
 
 /**
  * GET /api/fantasy/league — the whole league for a member: who's in, the
@@ -35,7 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (caller.isAdmin && isPreviewStage(req.query.preview)) {
       const [members, sample] = await Promise.all([loadMembers(supabase, season.season), loadSample(season.season - 1, webFetch, webFetch)])
-      return res.status(200).json(previewLeague(sample, members, caller.userId, req.query.preview, previewMine(req.query.mine)))
+      return res.status(200).json(firstNames(previewLeague(sample, members, caller.userId, req.query.preview, previewMine(req.query.mine))))
     }
     if (season.status === 'drafted') {
       try { await liveSync(supabase, season.season, webFetch) } catch (err) { console.error('fantasy live sync:', err) }
@@ -62,7 +73,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const clock = season.status === 'drafting' ? onClock(members, picks) : null
     const order = members.filter(m => m.draft_slot !== null)
 
-    return res.status(200).json({
+    return res.status(200).json(firstNames({
       season: season.season,
       status: season.status,
       me: caller.userId,
@@ -77,7 +88,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         .sort((a, b) => b.found_at.localeCompare(a.found_at)).slice(0, 20)
         .map(c => ({ ...c, before_points: Number(c.before_points), after_points: Number(c.after_points), player: pool.get(c.espn_id)?.name ?? null, team: pool.get(c.espn_id)?.team ?? null })),
       syncedAt: synced?.stats_synced_at ?? null,
-    })
+    }))
   } catch (err) {
     if (isMissingFantasyTables(err as Error)) return res.status(500).json({ error: FANTASY_MIGRATION_HINT })
     console.error('fantasy/league error:', err)

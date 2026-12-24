@@ -7,7 +7,7 @@ import { kickoffText } from '@/lib/bowls/format'
 import BowlHeader, { BowlAvatar } from '@/components/bowls/BowlHeader'
 import { PHASE_TONE, TeamLogo, TeamName } from '@/components/bowls/ui'
 import {
-  Chips, DemoNote, HiddenUntilLock, PlayerChip, ResultsLine, Segmented, UpdateResults,
+  DemoNote, HiddenUntilLock, PlayerChip, ResultsLine, Segmented, UpdateResults,
   firstName, pts, sectionPoints, useBoard, type Board, type BoardPlayer,
 } from '@/components/bowls/board'
 import { GameCast, LiveTag, PlayFlash } from '@/components/bowls/live'
@@ -166,14 +166,47 @@ export default function AllPicks() {
   const fitGrid = view === 'grid' && !!board && !board.hidden && !error
   return (
     <div className={fitGrid ? 'h-[100dvh] overflow-hidden flex flex-col bg-zinc-950 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-screen [@media(max-height:500px)]:overflow-visible' : 'min-h-screen bg-zinc-950 pb-16'}>
-      <BowlHeader subtitle="All Picks" />
-      <main className={`${view === 'grid' ? 'max-w-6xl' : 'max-w-3xl'} mx-auto px-4 py-5 space-y-3 animate-fade-in ${fitGrid ? 'w-full flex-1 min-h-0 flex flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''}`}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-white">All Picks</h1>
-            {board && !board.hidden && <ResultsLine board={board} />}
+      <BowlHeader subtitle="All Picks" wide={view === 'grid'} />
+      <main className={`${view === 'grid' ? 'max-w-6xl' : 'max-w-3xl'} mx-auto px-4 py-4 space-y-2.5 animate-fade-in ${fitGrid ? 'w-full flex-1 min-h-0 flex flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''}`}>
+        <div>
+          <div className="flex items-center gap-2 min-h-[30px]">
+            <h1 className="text-xl font-bold text-white mr-auto whitespace-nowrap">All Picks</h1>
+            {board && !board.hidden && !error && (view === 'game' || view === 'grid') && (() => {
+              const inTab = (board.games ?? []).filter(g => current === 'all' || sectionOf.get(g.id) === current)
+              const onInTab = inTab.filter(g => isOn(g.id)).length
+              const options: { key: Show; label: string; count: number }[] = [
+                { key: 'all', label: 'All games', count: inTab.length },
+                ...(liveCount || show === 'live' ? [{ key: 'live' as const, label: 'Live now', count: onInTab }] : []),
+                { key: 'upcoming', label: 'Still to play', count: inTab.filter(g => !isDecided(g)).length },
+                { key: 'final', label: 'Final', count: inTab.filter(g => isDecided(g)).length },
+              ]
+              return (
+                <>
+                  {/* Games on right now: one tap to just those, and back. */}
+                  {(onInTab > 0 || show === 'live') && (
+                    <button type="button" aria-pressed={show === 'live'} onClick={() => setShow(show === 'live' ? 'all' : 'live')}
+                      className={`press shrink-0 h-7 inline-flex items-center gap-1.5 px-2.5 rounded-full border text-xs font-semibold ${show === 'live' ? 'bg-red-500/20 border-red-500/50 text-red-200' : 'border-red-500/30 text-red-300'}`}>
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />{onInTab} live
+                    </button>
+                  )}
+                  <span className="relative shrink-0">
+                    <select aria-label="Show" value={show} onChange={e => setShow(e.target.value as Show)}
+                      className={`appearance-none h-7 pl-2.5 pr-6 rounded-full border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-yellow-500/40 ${show === 'all' ? 'bg-zinc-900 border-white/[0.10] text-zinc-200' : 'bg-zinc-800 border-white/[0.25] text-white'}`}>
+                      {options.map(o => <option key={o.key} value={o.key}>{o.label} ({o.count})</option>)}
+                    </select>
+                    <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-zinc-400">▼</span>
+                  </span>
+                  {view === 'game' && <NamesSwitch on={names} onChange={chooseNames} />}
+                </>
+              )
+            })()}
           </div>
-          {board && !board.hidden && !board.demo && <UpdateResults onDone={reload} />}
+          {board && !board.hidden && (
+            <div className="flex items-center justify-between gap-2">
+              <ResultsLine board={board} />
+              {!board.demo && <UpdateResults onDone={reload} compact />}
+            </div>
+          )}
         </div>
         {board?.demo && <DemoNote />}
 
@@ -191,20 +224,6 @@ export default function AllPicks() {
               <Segmented label="View" value={view} onChange={chooseView}
                 options={[{ key: 'game', label: 'By game' }, { key: 'grid', label: 'Grid' }, { key: 'player', label: 'By player' }, { key: 'bracket', label: 'Bracket' }]} />
               {view !== 'bracket' && <PhaseTabs sections={sections} tab={current} onChange={chooseTab} live={live.byGameId} />}
-              {view !== 'player' && view !== 'bracket' && (() => {
-                const inTab = (board.games ?? []).filter(g => current === 'all' || sectionOf.get(g.id) === current)
-                const onInTab = inTab.filter(g => isOn(g.id)).length
-                return (
-                  <Chips label="Show" value={show} onChange={setShow}
-                    options={[
-                      { key: 'all', label: 'All games', count: inTab.length },
-                      ...(liveCount || show === 'live' ? [{ key: 'live' as const, label: '🔴 Live', count: onInTab }] : []),
-                      { key: 'upcoming', label: 'Still to play', count: inTab.filter(g => !isDecided(g)).length },
-                      { key: 'final', label: 'Final', count: inTab.filter(g => isDecided(g)).length },
-                    ]} />
-                )
-              })()}
-              {view === 'game' && <NamesSwitch on={names} onChange={chooseNames} />}
               {view === 'game' && (show === 'live' && !games.length
                 ? <p className="text-sm text-zinc-500 px-1 py-6 text-center">No games are on right now.</p>
                 : <ByGame board={board} groups={groups} me={player?.id} live={live.byGameId} plays={plays} names={names}
@@ -219,27 +238,32 @@ export default function AllPicks() {
   )
 }
 
-/** Phase 1 · Phase 2 · Phase 3 · Playoff · All — each with how many of its games are final. */
+/** Phase 1 · Phase 2 · Phase 3 · Playoff · All, all on screen at once — each with how many of its games are final. */
 function PhaseTabs({ sections, tab, onChange, live }: { sections: PickSection[]; tab: Tab; onChange: (t: Tab) => void; live: LiveMap }) {
   if (sections.length < 2) return null
-  const pill = (on: boolean) => `shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${on
+  const total = sections.reduce((n, s) => n + s.games.length, 0)
+  const final = sections.reduce((n, s) => n + s.games.filter(isDecided).length, 0)
+  const cell = (on: boolean) => `min-w-0 rounded-xl border px-1 py-1 flex flex-col items-center leading-tight transition ${on
     ? 'bg-yellow-500/15 border-yellow-500/50 text-yellow-100'
     : 'border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:text-white'}`
   return (
-    <div role="tablist" aria-label="Phase" className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
+    <div role="tablist" aria-label="Phase" className="grid gap-1.5 sm:max-w-xl" style={{ gridTemplateColumns: `repeat(${sections.length + 1}, minmax(0, 1fr))` }}>
       {sections.map(sec => {
-        const done = sec.games.filter(isDecided).length
         const on = sec.games.some(g => live.get(g.id)?.state === 'in')
         return (
-          <button key={sec.key} type="button" role="tab" aria-selected={tab === sec.key} onClick={() => onChange(sec.key)} className={pill(tab === sec.key)}>
-            <span className={`w-1.5 h-1.5 rounded-full ${PHASE_TONE[sec.key].dot}`} />
-            {sec.short}
-            <span className="tabular-nums text-zinc-400 font-medium">{done}/{sec.games.length}</span>
-            {on && <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" aria-label="live now" />}
+          <button key={sec.key} type="button" role="tab" aria-selected={tab === sec.key} onClick={() => onChange(sec.key)} className={cell(tab === sec.key)}>
+            <span className="flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${on ? 'bg-red-500 animate-pulse' : PHASE_TONE[sec.key].dot}`} aria-label={on ? 'live now' : undefined} />
+              {sec.short}
+            </span>
+            <span className="text-[10px] tabular-nums text-zinc-500">{sec.games.filter(isDecided).length}/{sec.games.length}</span>
           </button>
         )
       })}
-      <button type="button" role="tab" aria-selected={tab === 'all'} onClick={() => onChange('all')} className={pill(tab === 'all')}>All</button>
+      <button type="button" role="tab" aria-label="All" aria-selected={tab === 'all'} onClick={() => onChange('all')} className={cell(tab === 'all')}>
+        <span className="text-[11px] font-semibold">All</span>
+        <span className="text-[10px] tabular-nums text-zinc-500">{final}/{total}</span>
+      </button>
     </div>
   )
 }
@@ -282,15 +306,13 @@ function GameMeta({ g, live }: { g: BowlGame; live?: BowlLive }) {
 /** "Show names": everyone's picks on the By game cards, or just how the group split. */
 function NamesSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <div className="flex justify-end -mt-1">
-      <button role="switch" aria-checked={on} onClick={() => onChange(!on)}
-        className="press inline-flex items-center gap-2 py-1 text-xs font-medium text-zinc-400 hover:text-zinc-200">
-        Show names
+      <button role="switch" aria-checked={on} aria-label="Show names" onClick={() => onChange(!on)}
+        className="press shrink-0 inline-flex items-center gap-1.5 h-7 text-xs font-medium text-zinc-400 hover:text-zinc-200">
+        Names
         <span aria-hidden="true" className={`relative inline-block w-8 h-[18px] rounded-full border transition-colors ${on ? 'bg-yellow-500 border-yellow-400' : 'bg-white/[0.08] border-white/[0.12]'}`}>
           <span className={`absolute top-[2px] w-3 h-3 rounded-full shadow transition-all ${on ? 'left-[15px] bg-zinc-950' : 'left-[2px] bg-zinc-300'}`} />
         </span>
       </button>
-    </div>
   )
 }
 
@@ -358,7 +380,7 @@ function GameCards({ board, games, me, live, plays, names }: { board: Board; gam
         const mine = me ? board.picks?.[me]?.[g.id] : undefined
         const myStar = !!me && !!board.best5?.[me]?.includes(g.id)
         const yours = (id: string) => !names && mine === id
-          ? <span className="block text-[10px] font-semibold text-yellow-300" data-your-pick>✓ Your pick{myStar && <span className="text-yellow-400"> ★</span>}</span>
+          ? <span className="text-[10px] font-semibold text-yellow-300" data-your-pick aria-label="Your pick">✓ Yours{myStar && <span className="text-yellow-400"> ★</span>}</span>
           : null
         return (
           <article key={g.id} id={`game-${g.id}`} aria-label={g.name}
@@ -379,13 +401,11 @@ function GameCards({ board, games, me, live, plays, names }: { board: Board; gam
                 const leading = lead === i
                 const list = groups.get(t.id) ?? []
                 return (
-                  <div key={t.id} className={`rounded-xl border p-2.5 min-w-0 ${won ? 'border-emerald-500/40 bg-emerald-500/[0.07]' : lost ? 'border-white/[0.05] bg-white/[0.02]' : leading ? 'border-yellow-500/40 bg-yellow-500/[0.06]' : 'border-white/[0.07] bg-white/[0.03]'}`}>
+                  <div key={t.id} className={`rounded-xl border p-2.5 max-[379px]:p-2 min-w-0 flex flex-col justify-between ${won ? 'border-emerald-500/40 bg-emerald-500/[0.07]' : lost ? 'border-white/[0.05] bg-white/[0.02]' : leading ? 'border-yellow-500/40 bg-yellow-500/[0.06]' : 'border-white/[0.07] bg-white/[0.03]'}`}>
                     <div className={`flex items-center gap-2 min-w-0 ${lost ? 'opacity-60' : ''}`}>
                       <TeamLogo team={t} size={26} />
                       <div className="min-w-0 flex-1">
                         <TeamName team={t} nickname className="block text-[13px] leading-snug text-white line-clamp-2" />
-                        <p className="text-[11px] text-zinc-500">{list.length} {list.length === 1 ? 'pick' : 'picks'}{counted ? ` · ${Math.round((list.length / counted) * 100)}%` : ''}</p>
-                        {yours(t.id)}
                       </div>
                       {sides.length === 2 && score !== null && (
                         <span className="shrink-0 flex flex-col items-end leading-none">
@@ -394,6 +414,10 @@ function GameCards({ board, games, me, live, plays, names }: { board: Board; gam
                         </span>
                       )}
                     </div>
+                    <p className="mt-1.5 flex items-baseline justify-between gap-1 text-[11px] max-[379px]:text-[10px] text-zinc-500 whitespace-nowrap tabular-nums">
+                      <span>{list.length} {list.length === 1 ? 'pick' : 'picks'}{counted ? ` · ${Math.round((list.length / counted) * 100)}%` : ''}</span>
+                      {yours(t.id)}
+                    </p>
                     {names && (
                       <div className="mt-2 flex flex-wrap gap-1">
                         {list.map(p => <PlayerChip key={p.id} player={p} me={p.id === me} star={board.best5?.[p.id]?.includes(g.id)} />)}
@@ -468,6 +492,7 @@ function Grid({ board, groups, me, live, tab, sections }: { board: Board; groups
   const foot: Foot[] = [
     ...phaseRows,
     { key: 'total', label: 'Total pts', value: s => s.points, show: s => pts(s.points), best: 'max' },
+    { key: 'max', label: 'Max pts', value: s => s.maxPoints, show: s => pts(s.maxPoints), best: 'max' },
     { key: 'best5', label: 'Best 5', value: s => s.best5Wins, show: s => `${s.best5Wins}–${s.best5Losses}` },
     ...(tab === 'playoff' || tab === 'all' ? [{
       key: 'title', label: 'Title total', value: () => null,
